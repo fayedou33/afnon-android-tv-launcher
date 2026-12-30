@@ -133,7 +133,8 @@ public final class MainActivity extends Activity {
                 Ui.small(this, getString(R.string.g3_wireless)),
                 Ui.tvText(this, R.string.tv_wireless_en, R.string.tv_wireless_fr)), 10);
         add(step(4, R.string.g4_title, R.string.g4_body), 10);
-        foot(Ui.primary(this, getString(R.string.guide_ready), v -> go(this::showFind)));
+        foot(Ui.primary(this, getString(R.string.guide_ready), v -> { rescue = false; go(this::showFind); }));
+        foot(Ui.secondary(this, getString(R.string.rescue_button), v -> { rescue = true; go(this::showFind); }));
         back = this::finish;
     }
 
@@ -331,7 +332,7 @@ public final class MainActivity extends Activity {
                     try {
                         a.disconnect();
                         if (a.connect(host, port)) {
-                            post(g, this::install);
+                            post(g, this::connected);
                             return;
                         }
                     } catch (AdbPairingRequiredException e) {
@@ -374,7 +375,7 @@ public final class MainActivity extends Activity {
             if (tls > 0) {
                 try {
                     if (a.connect(host, tls)) {
-                        post(g, this::install);
+                        post(g, this::connected);
                         return;
                     }
                 } catch (AdbPairingRequiredException e) {
@@ -391,7 +392,7 @@ public final class MainActivity extends Activity {
                 post(g, this::showAllow);
                 try {
                     if (a.connect(host, classic)) {
-                        post(g, this::install);
+                        post(g, this::connected);
                         return;
                     }
                     fail(g, getString(R.string.not_accepted));
@@ -505,7 +506,7 @@ public final class MainActivity extends Activity {
                 a.pair(host, pairPort, code);
                 a.disconnect();
                 if (a.connect(host, tlsPort)) {
-                    post(g, this::install);
+                    post(g, this::connected);
                 } else {
                     fail(g, getString(R.string.error_connect, host));
                 }
@@ -527,6 +528,78 @@ public final class MainActivity extends Activity {
     /** The address of the TV this run is working on, remembered for next time. */
     private String host;
     private Tv tv;
+
+    /** Whether the TV is being connected to for a repair, not an install. */
+    private boolean rescue;
+
+    private void connected() {
+        if (rescue) rescue();
+        else install();
+    }
+
+    /**
+     * A TV on a black screen: opens Afnon Photos, then shows what the TV really has on its screen and why, and offers to
+     * give the TV its own home screen back. Nothing is changed before that button is pressed.
+     */
+    private void rescue() {
+        stopFinders();
+        frame(INSTALL, Hero.Mode.PROGRESS, getString(R.string.rescue_title), getString(R.string.rescue_lead));
+        back = null;
+        int g = gen;
+        work.execute(() -> {
+            try {
+                Adb a = adb();
+                tv = new Tv(a);
+                String text = a.shell(Setup.DIAGNOSE).out.trim();
+                byte[] png = a.bytes("screencap -p");
+                android.graphics.Bitmap seen = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.length);
+                post(g, () -> {
+                    frame(INSTALL, Hero.Mode.PROBLEM, getString(R.string.rescue_found), getString(R.string.rescue_photo));
+                    content.removeView(hero);
+                    if (seen != null) {
+                        android.widget.ImageView v = new android.widget.ImageView(this);
+                        v.setImageBitmap(seen);
+                        v.setAdjustViewBounds(true);
+                        v.setBackgroundColor(0xFF444444);
+                        v.setPadding(2, 2, 2, 2);
+                        add(v, 12);
+                    }
+                    LinearLayout card = Ui.card(this);
+                    TextView t = Ui.small(this, text);
+                    t.setTextColor(0xFFFFFFFF);
+                    t.setTextIsSelectable(true);
+                    t.setTextDirection(View.TEXT_DIRECTION_LTR);
+                    card.addView(t);
+                    add(card, 12);
+                    foot(Ui.primary(this, getString(R.string.rescue_stock), v -> go(this::giveBack)));
+                    foot(Ui.secondary(this, getString(R.string.rescue_again), v -> { rescue = false; go(this::install); }));
+                    back = () -> go(this::showGuide);
+                });
+            } catch (Exception e) {
+                fail(g, getString(R.string.error_install, message(e)));
+            }
+        });
+    }
+
+    /** The TV's own home screen again; Afnon Photos stays installed, only no longer opens by itself. */
+    private void giveBack() {
+        frame(INSTALL, Hero.Mode.PROGRESS, getString(R.string.rescue_title), getString(R.string.rescue_giving));
+        back = null;
+        int g = gen;
+        work.execute(() -> {
+            try {
+                String out = adb().shell(Setup.GIVE_BACK).out.trim();
+                post(g, () -> {
+                    frame(INSTALL, Hero.Mode.DONE, getString(R.string.rescue_done), getString(R.string.rescue_done_lead));
+                    add(Ui.small(this, out), 14);
+                    foot(Ui.primary(this, getString(R.string.finish), v -> go(this::showGuide)));
+                    back = () -> go(this::showGuide);
+                });
+            } catch (Exception e) {
+                fail(g, getString(R.string.error_install, message(e)));
+            }
+        });
+    }
 
     private void install() {
         stopFinders();

@@ -180,6 +180,26 @@ final class Setup {
         return branch;
     }
 
+    /** Opens Afnon Photos on the TV and tells what came of it. */
+    static final String DIAGNOSE = "input keyevent KEYCODE_WAKEUP; am start -W -n tv.afnon.photos/tv.afnon.home.MainActivity 2>&1 | grep -E \"Status|Error|Warning|LaunchState\" | head -n 3; sleep 6; "
+            + "echo \"$(getprop ro.product.brand) $(getprop ro.product.model) Android $(getprop ro.build.version.release)\"; "
+            + "dumpsys package tv.afnon.photos | grep -m1 versionName | sed \"s/^ *//\"; "
+            + "echo \"Memoire: $(df -h /data | tail -n 1 | tr -s \" \" | cut -d\" \" -f2-5)  RAM: $(grep MemAvailable /proc/meminfo | tr -s \" \" | cut -d\" \" -f2)\"; "
+            + "echo \"Process: $(pidof tv.afnon.photos)\"; "
+            + "echo \"Home: $(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1)\"; "
+            + "dumpsys window | grep -m1 mCurrentFocus | sed \"s/^ *//\"; dumpsys power | grep -m1 mWakefulness=; "
+            + "echo \"Eteints: $(pm list packages -d | cut -d: -f2 | grep -iE \"launcher|setup|home|tv.settings\" | tr \"\\n\" \" \")\"; "
+            + "echo \"Service: $(settings get secure enabled_accessibility_services)\"; "
+            + "echo \"--- Erreur\"; { logcat -b crash -d 2>/dev/null | grep -A14 \"Process: tv.afnon.photos\" | tail -n 15 | sed \"s/^.*AndroidRuntime: //\"; } | head -n 14; "
+            + "dumpsys dropbox --print data_app_crash 2>/dev/null | grep -A14 \"Process: tv.afnon.photos\" | grep -vE \"^(Flags|Package|Foreground|Build|PID|UID|Process|SystemUptime|Loading|$)\" | tail -n 10";
+
+    /** Turns the TV's own home screen back on and gives it the Home button; Afnon Photos stays, without its service. */
+    static final String GIVE_BACK = "C=/data/local/tmp/afnon-cleaned.txt; for p in com.google.android.tungsten.setupwraith com.google.android.apps.tv.launcherx com.google.android.tvlauncher $(grep -iE \"launcher|home\" $C 2>/dev/null); do pm enable $p >/dev/null 2>&1; done; "
+            + "s=$(settings get secure enabled_accessibility_services | tr \":\" \"\\n\" | grep -v \"^tv.afnon.photos/\" | tr \"\\n\" \":\"); s=${s%:}; [ -z \"$s\" ] && s=null; settings put secure enabled_accessibility_services \"$s\"; "
+            + "S=$(cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep \"/\" | tr -d \" \" | grep -vE \"^tv.afnon|settings|setupwraith|provision\" | head -n 1); "
+            + "[ -n \"$S\" ] && { cmd role add-role-holder --user 0 android.app.role.HOME ${S%%/*} >/dev/null 2>&1; cmd package set-home-activity --user 0 \"$S\"; }; "
+            + "am force-stop tv.afnon.photos; input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME; sleep 4; echo \"Accueil: ${S:-aucun}\"; dumpsys window | grep -m1 mCurrentFocus | sed \"s/^ *//\"";
+
     /** What a step that failed is shown with: the TV, the Home it opens, the launchers it has on, and whether ours runs. */
     static final String WHY = "echo \"$(getprop ro.product.brand) $(getprop ro.product.model), Android $(getprop ro.build.version.release)\"; "
             + "echo \"Home: $(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1)\"; "
