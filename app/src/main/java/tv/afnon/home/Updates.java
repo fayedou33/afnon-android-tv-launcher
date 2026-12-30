@@ -18,8 +18,8 @@ import java.net.URL;
 
 /**
  * Settings → Device → Afnon updates. Afnon talks to GitHub only when someone presses OK on that row: once to read
- * the latest release's tag (where releases/latest redirects, as the phone installer does), and again to download
- * that release's afnon.apk straight into an Android install session. On Android 12+ the update installs with no
+ * the version on offer, and again to download
+ * its afnon.apk straight into an Android install session. On Android 12+ the update installs with no
  * dialog (UPDATE_PACKAGES_WITHOUT_USER_ACTION, as Afnon updates itself); older TVs show Android's confirm. Both need
  * the install appop (a setup step). Android itself refuses an APK with another signature or a lower versionCode.
  *
@@ -35,7 +35,8 @@ final class Updates {
     static final int OFFLINE = 0, DOWNLOAD = 1, REFUSED = 2;
 
     private static final String REPO = "fayedou33/afnon-android-tv-launcher";
-    private static final String LATEST_URL = "https://github.com/" + REPO + "/releases/latest";
+/** The branch that holds the app and its version, as the phone installer reads them. */
+    private static final String BASE = "https://raw.githubusercontent.com/" + REPO + "/telecharger/";
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static int state = IDLE, failure, percent;
@@ -107,18 +108,18 @@ final class Updates {
         }
     }
 
-    /** The latest release's tag ("v0.9"), from where releases/latest redirects; null if GitHub can't be reached. */
+    /** The version on offer ("1.1"); null if GitHub can't be reached. */
     private static String latestTag() {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(LATEST_URL).openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setRequestMethod("HEAD");
+            HttpURLConnection c = (HttpURLConnection) new URL(BASE + "version.txt").openConnection();
             c.setConnectTimeout(15_000);
             c.setReadTimeout(15_000);
-            String to = c.getHeaderField("Location");
-            c.disconnect();
-            if (to == null || !to.contains("/tag/")) return null;
-            return to.substring(to.lastIndexOf('/') + 1);
+            try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))) {
+                String v = in.readLine();
+                return v == null || !v.trim().matches("[0-9.]+") ? null : v.trim();
+            } finally {
+                c.disconnect();
+            }
         } catch (IOException e) {
             return null;
         }
@@ -134,7 +135,6 @@ final class Updates {
         state = DOWNLOADING;
         percent = 0;
         if (listener != null) listener.run();
-        String tag = "v" + latest;
         new Thread(() -> {
             PackageInstaller pi = c.getPackageManager().getPackageInstaller();
             int id = -1;
@@ -145,7 +145,7 @@ final class Updates {
                 if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
                 id = pi.createSession(p);
                 try (PackageInstaller.Session s = pi.openSession(id)) {
-                    download(s, "https://github.com/" + REPO + "/releases/download/" + tag + "/afnon.apk");
+                    download(s, BASE + "afnon.apk");
                     set(INSTALLING);
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     PendingIntent done = PendingIntent.getBroadcast(c, id, new Intent(c, Result.class), flags);

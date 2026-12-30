@@ -21,7 +21,7 @@ import java.util.Random;
 /**
  * The pictures behind Home and the screensaver: the user's own (sent from a phone, {@link PhotosActivity}) and, unless
  * it is turned off, free landscapes fetched once a day from picsum.photos (Unsplash photos, free to use, no account).
- * The bundled landscapes show only while there is neither.
+ * Thirty landscapes come with the app.
  */
 final class Photos {
     private Photos() {}
@@ -29,19 +29,15 @@ final class Photos {
     /** Most of the user's own pictures kept on the TV, and the largest one accepted. */
     static final int MAX_OWN = 80, MAX_BYTES = 12 * 1024 * 1024;
     /** New landscapes a day, and how many are kept. */
-    private static final int WEB_A_DAY = 8, WEB_KEEP = 24;
+    private static final int WEB_A_DAY = 12, WEB_KEEP = 36;
     private static final long DAY_MS = 24 * 3600_000L, RETRY_MS = 3600_000L;
-    /** Landscapes picked by eye from picsum.photos' list: no people, no writing. */
+    /** Landscapes picked by eye from picsum.photos' list: true colours (no sepia, no black and white), no people, no writing. */
     static final int[] WEB_IDS = {
-        10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 37, 46, 62, 93, 110, 112,
-        116, 128, 141, 165, 176, 179, 184, 185, 191, 196, 198, 199, 206, 213, 215, 218,
-        231, 235, 243, 247, 251, 255, 256, 261, 277, 287, 296, 323, 324, 327, 347, 350,
-        353, 362, 368, 374, 381, 384, 385, 393, 502, 506, 507, 509, 511, 516, 518, 519,
-        523, 542, 544, 547, 557, 558, 563, 564, 566, 568, 569, 573, 574, 575, 583, 599,
-        702, 704, 715, 716, 717, 730, 733, 756, 767, 772, 774, 787, 794, 807, 813, 814,
-        927, 931, 932, 933, 938, 941, 957, 961, 962, 966, 970, 973, 982, 984, 986, 987,
-        988, 990, 993, 994, 1016, 1018, 1019, 1022, 1037, 1039, 1041, 1043, 1045, 1050, 1051,
-        1056, 1057, 1061};
+        13, 15, 16, 17, 28, 29, 46, 93, 128, 191, 199, 206, 213,
+        218, 231, 235, 256, 287, 296, 323, 324, 327, 350, 353, 374, 381, 384, 385, 502,
+        507, 509, 519, 542, 558, 563, 566, 573, 574, 575, 599, 702, 704, 715, 716, 717,
+        730, 733, 756, 772, 774, 787, 813, 927, 931, 932, 933, 938, 941, 961, 962, 970,
+        973, 986, 988, 1018, 1019, 1022, 1039, 1041, 1043, 1045, 1050, 1051, 1056, 1057};
 
     private static boolean fetching;
     private static long lastTry;
@@ -66,22 +62,56 @@ final class Photos {
 
     static boolean web(Context c) { return Prefs.of(c).getBoolean("photos_web", true); }
 
+    /** Whether the pictures move slowly while they are up; off for a TV that finds it heavy. */
+    static boolean moving(Context c) { return Prefs.of(c).getBoolean("photos_move", true); }
+
+    static void setMoving(Context c, boolean on) { Prefs.of(c).edit().putBoolean("photos_move", on).apply(); }
+
     static void setWeb(Context c, boolean on) { Prefs.of(c).edit().putBoolean("photos_web", on).apply(); }
+
+    /** Whether a fetched picture is still on the list; one taken off it is no longer shown, and goes at the next fetch. */
+    private static boolean listed(File f) {
+        for (int id : WEB_IDS) if (f.getName().endsWith("_" + id + ".jpg")) return true;
+        return false;
+    }
 
     /** What the slideshow goes through: file paths, or "asset:" names. */
     static List<String> all(Context c) {
         List<String> out = new ArrayList<>();
         for (File f : own(c)) out.add(f.getPath());
-        if (web(c)) for (File f : jpgs(webDir(c))) out.add(f.getPath());
-        if (out.isEmpty()) {
-            try {
-                String[] names = c.getAssets().list("photos");
-                if (names != null) for (String n : names) if (n.endsWith(".jpg")) out.add("asset:photos/" + n);
-            } catch (IOException ignored) {
-                // No pictures: the ground stays plain.
-            }
+        if (web(c)) for (File f : jpgs(webDir(c))) if (listed(f)) out.add(f.getPath());
+        // The bundled landscapes join the fetched ones; without either, or anyone's own, they are all there is.
+        if (web(c) || out.isEmpty()) for (String n : bundled(c)) out.add("asset:photos/" + n);
+        return out;
+    }
+
+    private static List<String> bundled(Context c) {
+        List<String> out = new ArrayList<>();
+        try {
+            String[] names = c.getAssets().list("photos");
+            if (names != null) for (String n : names) if (n.endsWith(".jpg")) out.add(n);
+        } catch (IOException ignored) {
+            // No pictures: the ground stays plain.
         }
         return out;
+    }
+
+    /** What is still to be shown before any picture comes again, in no order; and the last one shown. */
+    private static final List<String> bag = new ArrayList<>();
+    private static String shown = "";
+
+    /** The next picture: each once, at random, before any is seen again. Null if there is none. */
+    static synchronized String next(Context c) {
+        List<String> all = all(c);
+        bag.retainAll(all);
+        if (bag.isEmpty()) {
+            bag.addAll(all);
+            if (bag.size() > 1) bag.remove(shown);
+            Collections.shuffle(bag);
+        }
+        if (bag.isEmpty()) return null;
+        shown = bag.remove(bag.size() - 1);
+        return shown;
     }
 
     /** The picture no larger than needed for the screen; null if it can't be read. Off the main thread. */
@@ -152,9 +182,11 @@ final class Photos {
         new Thread(() -> {
             try {
                 File dir = webDir(c);
+                for (File f : jpgs(dir)) if (!listed(f)) f.delete();
                 List<Integer> ids = new ArrayList<>();
                 String have = Arrays.toString(dir.list());
-                for (int id : WEB_IDS) if (!have.contains("_" + id + ".jpg")) ids.add(id);
+                List<String> here = bundled(c);
+                for (int id : WEB_IDS) if (!have.contains("_" + id + ".jpg") && !here.contains(id + ".jpg")) ids.add(id);
                 Collections.shuffle(ids, new Random());
                 int got = 0;
                 for (int id : ids) {

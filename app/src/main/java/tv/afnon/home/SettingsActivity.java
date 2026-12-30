@@ -267,6 +267,12 @@ public class SettingsActivity extends Screen {
                     boolean on() { return Photos.web(c); }
                     void set(boolean on) { Photos.setWeb(c, on); }
                 },
+                new Row(TOGGLE) {
+                    String label() { return t.photosMoveRow(); }
+                    String help() { return t.photosMoveHelp(); }
+                    boolean on() { return Photos.moving(c); }
+                    void set(boolean on) { Photos.setMoving(c, on); }
+                },
                 new Row(VALUE) {
                     String label() { return t.saverRow(); }
                     String help() {

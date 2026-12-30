@@ -78,6 +78,8 @@ public class MainActivity extends Screen {
     /** The favourites row: its tiles and app names, and the last focused tile. */
     private final List<FocusTile> favTiles = new ArrayList<>();
     private int lastFav;
+    /** Every app, turning beside the favourites. */
+    private AppWheel wheel;
     /** What Home was built with, so it rebuilds when All apps changes favourites or apps come and go. */
     private String builtApps = "";
     private List<String> favApps;
@@ -252,6 +254,10 @@ public class MainActivity extends Screen {
 
         buildPrayers();
         buildFavourites();
+        List<String> all = Apps.sorted(this, t);
+        wheel = new AppWheel(this, all, i -> appName(all.get(i)), ui400, ui600);
+        wheel.setOnFocusChangeListener((v, has) -> { if (has && tools.getAlpha() > 0) showTools(false); });
+        place(wheel, 1500, 340, 340, 700);
         buildTools();
 
         setContentView(root);
@@ -301,12 +307,13 @@ public class MainActivity extends Screen {
         root.addView(prayers, plp);
     }
 
-    /** The favourites: each app's own icon and its name, centred along the bottom. The focused one grows. */
+    /** The favourites: each app's own icon and its name, along the bottom from the start side, under the clock. The focused one
+     * grows. */
     private void buildFavourites() {
         favTiles.clear();
         lastFav = 0;
         int count = favApps.size();
-        float w = 230, h = 220, x = (1920 - count * w) / 2;
+        float w = 230, h = 220, x = 96 - (w - 120) / 2;
         for (int i = 0; i < count; i++) {
             String pkg = favApps.get(i);
             FocusTile b = new FocusTile(this, 0).setBare().setFocusScale(1.25f);
@@ -400,6 +407,7 @@ public class MainActivity extends Screen {
     private void showTools(boolean on) {
         tools.animate().alpha(on ? 1f : 0f).setDuration(200).start();
         for (View f : favTiles) f.animate().alpha(on ? 0f : 1f).setDuration(200).start();
+        wheel.animate().alpha(on ? 0f : 1f).setDuration(200).start();
     }
 
     /** Only the picture and the time, or everything again. */
@@ -408,6 +416,7 @@ public class MainActivity extends Screen {
         boolean onTools = tools.hasFocus();
         prayers.animate().alpha(on ? 0f : 1f).setDuration(800).start();
         for (View f : favTiles) f.animate().alpha(on || onTools ? 0f : 1f).setDuration(on ? 800 : 200).start();
+        wheel.animate().alpha(on || onTools ? 0f : 1f).setDuration(on ? 800 : 200).start();
         tools.animate().alpha(!on && onTools ? 1f : 0f).setDuration(on ? 800 : 200).start();
     }
 
@@ -489,6 +498,7 @@ public class MainActivity extends Screen {
     private void setNodesFocusable(boolean on) {
         for (View n : nodes) if (n != null) n.setFocusable(on);
         for (View f : favTiles) f.setFocusable(on);
+        wheel.setFocusable(on);
     }
 
     // ---------------------------------------------------------------- radio
@@ -968,15 +978,23 @@ public class MainActivity extends Screen {
         return super.dispatchKeyEvent(e);
     }
 
-    /** Left and Right along the row in front, Down to the buttons, Up back to the favourites; mirrored in Arabic. */
+    /** Left and Right along the row in front, past its end into the column of all apps, where Up and Down turn it; Down to
+     * the buttons, Up back to the favourites. Mirrored in Arabic. */
     private void move(int key) {
         View f = getCurrentFocus();
         int step = key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
         if (rtl) step = -step;
         int fav = favTiles.indexOf(f);
         if (fav >= 0) {
-            if (step != 0) focusFav(fav + step);
+            if (step > 0 && fav == favTiles.size() - 1 && !wheel.isEmpty()) wheel.requestFocus();
+            else if (step != 0) focusFav(fav + step);
             else if (key == KeyEvent.KEYCODE_DPAD_DOWN) nodes[ALL].requestFocus();
+            return;
+        }
+        if (f == wheel && f != null) {
+            if (step < 0) focusFav(favTiles.size() - 1);
+            else if (key == KeyEvent.KEYCODE_DPAD_DOWN) wheel.turn(1);
+            else if (key == KeyEvent.KEYCODE_DPAD_UP) wheel.turn(-1);
             return;
         }
         int at = java.util.Arrays.asList(nodes).indexOf(f);

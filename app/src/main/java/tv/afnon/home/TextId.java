@@ -247,6 +247,8 @@ final class TextId extends Text {
     @Override String photosCount(int n) { return n == 0 ? "Belum ada foto: pemandangan contoh ditampilkan." : d(n + " foto di TV"); }
     @Override String photosWebRow() { return "Foto dari internet"; }
     @Override String photosWebHelp() { return "TV mengambil pemandangan gratis baru setiap hari"; }
+    @Override String photosMoveRow() { return "Foto bergerak"; }
+    @Override String photosMoveHelp() { return "Gerakan pelan seperti kamera · matikan jika TV melambat"; }
     @Override String saverPhotosHelp() { return "Foto Anda, dengan waktu dan salat berikutnya"; }
 
     // Settings
