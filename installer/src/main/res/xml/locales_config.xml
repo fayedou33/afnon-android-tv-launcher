@@ -2,6 +2,6 @@
 <!-- The app's languages, for Android 13+'s per-app language setting. -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android">
     <locale android:name="ar" />
-    <locale android:name="en" />
+    <locale android:name="fr" />
     <locale android:name="id" />
 </locale-config>

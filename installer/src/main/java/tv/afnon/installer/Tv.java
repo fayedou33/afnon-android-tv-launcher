@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * Worker thread only.
  */
 final class Tv {
-    private static final String SETUP = "content://tv.afnon.home.setup/";
+    private static final String SETUP = "content://tv.afnon.photos.setup/";
     /** What the cleanup turned off, one package a line, kept on the TV so any phone can undo it. */
     static final String CLEANED = "/data/local/tmp/afnon-cleaned.txt";
 

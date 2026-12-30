@@ -70,8 +70,8 @@ final class Personalise {
                     for (int i = 0; i < k.length(); i++) {
                         keys.put(strip(k.getJSONObject(i).getString("key")), k.getJSONObject(i).getString("p"));
                     }
-                    city = info.optString("city", "cairo");
-                    locale = info.optString("locale", "system");
+                    city = info.optString("city", "keur_massar");
+                    locale = info.optString("locale", "fr");
                     adhan = info.optBoolean("adhan", true);
                     remind = info.optBoolean("remind_voice", true);
                     favMax = info.optInt("api", 1) >= 2 ? 6 : 4;
@@ -116,10 +116,10 @@ final class Personalise {
 
         LinearLayout lang = Ui.card(a);
         lang.addView(Ui.label(a, a.getString(R.string.lang_label)));
-        // Afnon takes Indonesian from SetupProvider API 2, the same release as six favourites.
-        boolean indonesian = favMax > 4;
-        lang.addView(segmented(indonesian ? new String[] {"ar", "en", "id", "system"} : new String[] {"ar", "en", "system"},
-                indonesian ? new int[] {R.string.lang_ar, R.string.lang_en, R.string.lang_id, R.string.lang_tv}
+        // Afnon Photos has French; an older Afnon has not.
+        boolean french = favMax > 4;
+        lang.addView(segmented(french ? new String[] {"fr", "ar", "en", "system"} : new String[] {"ar", "en", "system"},
+                french ? new int[] {R.string.lang_fr, R.string.lang_ar, R.string.lang_en, R.string.lang_tv}
                         : new int[] {R.string.lang_ar, R.string.lang_en, R.string.lang_tv},
                 locale, v -> locale = v), Ui.wide(a, 12));
         a.add(lang, 10);

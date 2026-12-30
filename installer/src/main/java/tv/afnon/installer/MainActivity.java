@@ -126,12 +126,12 @@ public final class MainActivity extends Activity {
         bp.gravity = Gravity.CENTER_HORIZONTAL;
         bp.topMargin = dp(12);
         content.addView(both, bp);
-        add(step(1, R.string.g1_title, 0, Ui.tvText(this, R.string.tv_about_en, R.string.tv_about_ar)), 18);
-        add(step(2, R.string.g2_title, R.string.g2_body, Ui.tvText(this, R.string.tv_build_en, R.string.tv_build_ar)), 10);
-        add(step(3, R.string.g3_title, R.string.g3_body, Ui.tvText(this, R.string.tv_dev_en, R.string.tv_dev_ar),
-                Ui.tvText(this, R.string.tv_usb_en, R.string.tv_usb_ar),
+        add(step(1, R.string.g1_title, 0, Ui.tvText(this, R.string.tv_about_en, R.string.tv_about_fr)), 18);
+        add(step(2, R.string.g2_title, R.string.g2_body, Ui.tvText(this, R.string.tv_build_en, R.string.tv_build_fr)), 10);
+        add(step(3, R.string.g3_title, R.string.g3_body, Ui.tvText(this, R.string.tv_dev_en, R.string.tv_dev_fr),
+                Ui.tvText(this, R.string.tv_usb_en, R.string.tv_usb_fr),
                 Ui.small(this, getString(R.string.g3_wireless)),
-                Ui.tvText(this, R.string.tv_wireless_en, R.string.tv_wireless_ar)), 10);
+                Ui.tvText(this, R.string.tv_wireless_en, R.string.tv_wireless_fr)), 10);
         add(step(4, R.string.g4_title, R.string.g4_body), 10);
         foot(Ui.primary(this, getString(R.string.guide_ready), v -> go(this::showFind)));
         back = this::finish;
@@ -407,10 +407,10 @@ public final class MainActivity extends Activity {
     /** Classic network debugging: the TV asks to allow this phone. */
     private void showAllow() {
         frame(CONNECT, Hero.Mode.ALLOW, getString(R.string.allow_title), getString(R.string.allow_lead));
-        add(Ui.tvText(this, R.string.tv_allow_q_en, R.string.tv_allow_q_ar), 14);
+        add(Ui.tvText(this, R.string.tv_allow_q_en, R.string.tv_allow_q_fr), 14);
         LinearLayout card = Ui.card(this);
-        card.addView(numbered(1, getString(R.string.allow_1), Ui.tvText(this, R.string.tv_always_en, R.string.tv_always_ar)));
-        card.addView(numbered(2, getString(R.string.allow_2), Ui.tvText(this, R.string.tv_allow_en, R.string.tv_allow_ar)),
+        card.addView(numbered(1, getString(R.string.allow_1), Ui.tvText(this, R.string.tv_always_en, R.string.tv_always_fr)));
+        card.addView(numbered(2, getString(R.string.allow_2), Ui.tvText(this, R.string.tv_allow_en, R.string.tv_allow_fr)),
                 Ui.wide(this, 14));
         add(card, 14);
         add(waiting(getString(R.string.waiting)), 18);
@@ -425,8 +425,8 @@ public final class MainActivity extends Activity {
         frame(CONNECT, Hero.Mode.PAIR, getString(R.string.pair_title), getString(R.string.pair_lead));
         LinearLayout card = Ui.card(this);
         card.addView(numbered(1, getString(R.string.pair_1),
-                Ui.tvText(this, R.string.tv_wireless_path_en, R.string.tv_wireless_path_ar)));
-        card.addView(numbered(2, getString(R.string.pair_2), Ui.tvText(this, R.string.tv_pair_en, R.string.tv_pair_ar)),
+                Ui.tvText(this, R.string.tv_wireless_path_en, R.string.tv_wireless_path_fr)));
+        card.addView(numbered(2, getString(R.string.pair_2), Ui.tvText(this, R.string.tv_pair_en, R.string.tv_pair_fr)),
                 Ui.wide(this, 14));
         card.addView(numbered(3, getString(R.string.pair_3), null), Ui.wide(this, 14));
         add(card, 20);
