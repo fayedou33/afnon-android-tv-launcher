@@ -123,7 +123,14 @@ final class PhotoServer implements Closeable {
             } else if (!post && what.startsWith("/p/")) {
                 File f = find(what.substring(3));
                 if (f == null) reply(out, 404, "text/plain", bytes("404"));
-                else reply(out, 200, "image/jpeg", read(f));
+                else reply(out, 200, "image/jpeg", Photos.video(f.getName()) ? still(f) : read(f));
+            } else if (post && what.equals("/video")) {
+                if (length <= 0 || length > Photos.MAX_VIDEO || Photos.ownDir(c).getUsableSpace() - length < Photos.KEEP_FREE) reply(out, 413, "text/plain", bytes("size"));
+                else if (Photos.own(c).size() >= Photos.MAX_OWN) reply(out, 409, "text/plain", bytes("full"));
+                else {
+                    boolean ok = Photos.save(Photos.ownDir(c), System.currentTimeMillis() + "_" + (System.nanoTime() % 100000) + ".mp4", in, length);
+                    reply(out, ok ? 200 : 400, "text/plain", bytes(ok ? "ok" : "bad"));
+                }
             } else if (post && what.equals("/add")) {
                 if (length <= 0 || length > Photos.MAX_BYTES) reply(out, 413, "text/plain", bytes("size"));
                 else if (Photos.own(c).size() >= Photos.MAX_OWN) reply(out, 409, "text/plain", bytes("full"));
@@ -137,6 +144,29 @@ final class PhotoServer implements Closeable {
             } else reply(out, 404, "text/plain", bytes("404"));
         } catch (IOException | RuntimeException ignored) {
             // The phone went away.
+        }
+    }
+
+    /** A video's first moments as a small picture, for the list on the phone; empty if it can't be read. */
+    private static byte[] still(File f) {
+        android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+        try {
+            r.setDataSource(f.getPath());
+            int sync = android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC;
+            android.graphics.Bitmap b = android.os.Build.VERSION.SDK_INT >= 27 ? r.getScaledFrameAtTime(1_000_000, sync, 640, 640)
+                : r.getFrameAtTime(1_000_000, sync);
+            if (b == null) return new byte[0];
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out);
+            return out.toByteArray();
+        } catch (RuntimeException e) {
+            return new byte[0];
+        } finally {
+            try {
+                r.release();
+            } catch (Exception ignored) {
+                // Nothing held.
+            }
         }
     }
 
@@ -178,32 +208,36 @@ final class PhotoServer implements Closeable {
 
     private String page() {
         boolean fr = "fr".equals(lang);
-        String title = fr ? "Photos de la télé" : "TV photos", choose = fr ? "Choisir des photos" : "Choose photos",
+        String title = fr ? "Photos et vidéos de la télé" : "TV photos and videos", choose = fr ? "Choisir des photos ou des vidéos" : "Choose photos or videos",
             sending = fr ? "Envoi" : "Sending", sent = fr ? "C'est fait, regardez la télé." : "Done, look at the TV.",
             failed = fr ? "Envoi impossible. Gardez l'écran « Mes photos » ouvert sur la télé, puis réessayez."
                 : "Couldn't send. Keep “My photos” open on the TV and try again.",
+            big = fr ? "Cette vidéo est trop lourde. Choisissez-la en « Full HD », pas en 4K." : "This video is too large. Pick it in Full HD, not 4K.",
             full = fr ? "La télé a déjà " + Photos.MAX_OWN + " photos. Supprimez-en d'abord." : "The TV already has " + Photos.MAX_OWN + " photos. Delete some first.",
             remove = fr ? "Supprimer" : "Delete", sure = fr ? "Supprimer cette photo de la télé ?" : "Delete this photo from the TV?";
         StringBuilder list = new StringBuilder();
         List<File> own = Photos.own(c);
         Collections.reverse(own);
         for (File f : own) {
-            list.append("<li><img loading=lazy alt='' src='/").append(code).append("/p/").append(f.getName()).append("'><button data-n='")
+            list.append("<li><img loading=lazy alt='' src='/").append(code).append("/p/").append(f.getName()).append("'>").append(Photos.video(f.getName()) ? "<b>" + (fr ? "Vidéo" : "Video") + "</b>" : "").append("<button data-n='")
                 .append(f.getName()).append("'>").append(remove).append("</button></li>");
         }
         return "<!DOCTYPE html><html lang=" + (fr ? "fr" : "en") + "><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             + "<title>" + title + "</title><style>body{font:17px/1.4 -apple-system,sans-serif;margin:0 auto;padding:24px 16px;max-width:640px;background:#f5f6f7;color:#16202a}"
             + "h1{font-size:26px;margin:0 0 20px}label{display:block;background:#17506e;color:#fff;text-align:center;padding:18px;border-radius:12px;font-weight:600}"
             + "input{position:absolute;opacity:0;width:1px;height:1px}#m{min-height:24px;margin:16px 0}ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}"
-            + "img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block}li button{width:100%;min-height:44px;border:0;background:none;color:#a3261d;font:inherit}</style>"
-            + "<h1>" + title + "</h1><label>" + choose + "<input id=f type=file accept='image/*' multiple></label><p id=m role=status></p><ul>" + list + "</ul>"
+            + "img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block}li{position:relative}li b{position:absolute;left:8px;top:8px;background:#16202a;color:#fff;font-size:13px;padding:2px 8px;border-radius:6px}li button{width:100%;min-height:44px;border:0;background:none;color:#a3261d;font:inherit}</style>"
+            + "<h1>" + title + "</h1><label>" + choose + "<input id=f type=file accept='image/*,video/*' multiple></label><p id=m role=status></p><ul>" + list + "</ul>"
             + "<script>const B='/" + code + "',m=document.getElementById('m'),f=document.getElementById('f');"
             + "function jpg(file){return new Promise((ok,no)=>{const i=new Image,u=URL.createObjectURL(file);i.onerror=no;i.onload=()=>{"
             + "const k=Math.min(1,Math.max(1920/i.naturalWidth,1080/i.naturalHeight)),c=document.createElement('canvas');"
             + "c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);"
             + "URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.88)};i.src=u})}"
+            + "function up(x,say){return new Promise((ok,no)=>{const q=new XMLHttpRequest;q.open('POST',B+'/video');q.upload.onprogress=e=>say(Math.round(e.loaded/e.total*100));"
+            + "q.onload=()=>ok({status:q.status,ok:q.status==200});q.onerror=no;q.send(x)})}"
             + "f.onchange=async()=>{const a=[...f.files];let n=0;for(const x of a){m.textContent=\"" + sending + " \"+(++n)+' / '+a.length;"
-            + "try{const r=await fetch(B+'/add',{method:'POST',body:await jpg(x)});if(r.status==409){m.textContent=\"" + full + "\";return}if(!r.ok)throw 0}"
+            + "try{const v=x.type.startsWith('video/')||/\\.(mp4|mov|m4v)$/i.test(x.name);const r=v?await up(x,p=>m.textContent=\"" + sending + " \"+n+' / '+a.length+' · '+p+' %'):await fetch(B+'/add',{method:'POST',body:await jpg(x)});"
+            + "if(r.status==413){m.textContent=\"" + big + "\";return}if(r.status==409){m.textContent=\"" + full + "\";return}if(!r.ok)throw 0}"
             + "catch(e){m.textContent=\"" + failed + "\";return}}if(n){m.textContent=\"" + sent + "\";setTimeout(()=>location.reload(),1200)}};"
             + "document.querySelectorAll('li button').forEach(b=>b.onclick=async()=>{if(!confirm(\"" + sure + "\"))return;"
             + "try{await fetch(B+'/del/'+b.dataset.n,{method:'POST'})}catch(e){}location.reload()})</script></html>";

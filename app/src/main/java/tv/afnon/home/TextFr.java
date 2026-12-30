@@ -233,11 +233,11 @@ final class TextFr extends Text {
     @Override String[] prayerNames() { return new String[] {"Suba", "Lever", "Tisbaar", "Tàkkusaan", "Timis", "Gee"}; }
     @Override String[] hijriMonths() { return new String[] {"Mouharram", "Safar", "Rabi al-awwal", "Rabi al-thani", "Joumada al-oula", "Joumada al-thania", "Rajab", "Chaabane", "Ramadan", "Chawwal", "Dhou al-qi'da", "Dhou al-hijja"}; }
     @Override String hijriSuffix() { return " H"; }
-    @Override String photos() { return "Mes photos"; }
-    @Override String photosTip() { return "Avec l'appareil photo de votre téléphone, visez ce code. Une page s'ouvre : choisissez vos photos, elles arrivent sur la télé."; }
+    @Override String photos() { return "Mes photos et vidéos"; }
+    @Override String photosTip() { return "Avec l'appareil photo de votre téléphone, visez ce code. Une page s'ouvre : choisissez vos photos ou vos vidéos, elles arrivent sur la télé."; }
     @Override String photosWifi() { return "Le téléphone doit être sur le même Wi-Fi que la télé."; }
     @Override String photosNoNetwork() { return "La télé n'est pas connectée au Wi-Fi."; }
-    @Override String photosCount(int n) { return n == 0 ? "Aucune photo à vous pour l'instant" : d(n + (n == 1 ? " photo sur la télé" : " photos sur la télé")); }
+    @Override String photosCount(int n) { return n == 0 ? "Rien à vous pour l'instant" : d(n + (n == 1 ? " photo ou vidéo sur la télé" : " photos et vidéos sur la télé")); }
     @Override String photosWebRow() { return "Photos d'internet"; }
     @Override String photosWebHelp() { return "La télé cherche chaque jour de nouveaux paysages gratuits"; }
     @Override String overHomeRow() { return "Toujours ouvrir sur Afnon Photos"; }

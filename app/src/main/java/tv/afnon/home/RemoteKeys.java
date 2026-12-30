@@ -60,12 +60,28 @@ public class RemoteKeys extends AccessibilityService {
         super.onServiceConnected();
         Prefs.of(this).edit().putBoolean(PREF_ON, true).apply();
         running = this;
+        backAfterUpdate();
         applyKeys();
         // The radio may have left the TV's sleep timer off (a crash, a reboot mid-listen): put it back.
         Radio.restoreSleep(this);
         if (watch != null) watch.stop();
         watch = new PrayerWatch(this);
         watch.start();
+    }
+
+    /** An update stops the app, and some TVs then stay on a black screen: Home opens again. */
+    private void backAfterUpdate() {
+        long at = Prefs.of(this).getLong("updating_at", 0);
+        if (at == 0) return;
+        Prefs.of(this).edit().remove("updating_at").apply();
+        if (Math.abs(System.currentTimeMillis() - at) > 10 * 60_000L) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            try {
+                startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException ignored) {
+                // The Home button still opens it.
+            }
+        }, 1500);
     }
 
     /** The button table: the saved one, else {@link #APP_KEYS}. */
