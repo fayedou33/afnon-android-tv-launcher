@@ -240,6 +240,8 @@ final class TextFr extends Text {
     @Override String photosCount(int n) { return n == 0 ? "Aucune photo à vous pour l'instant" : d(n + (n == 1 ? " photo sur la télé" : " photos sur la télé")); }
     @Override String photosWebRow() { return "Photos d'internet"; }
     @Override String photosWebHelp() { return "La télé cherche chaque jour de nouveaux paysages gratuits"; }
+    @Override String overHomeRow() { return "Toujours ouvrir sur Afnon Photos"; }
+    @Override String overHomeHelp() { return "À la place de l'accueil d'origine de la télé"; }
     @Override String photosMoveRow() { return "Photos en mouvement"; }
     @Override String photosMoveHelp() { return "Un mouvement lent, comme une caméra · à couper si la télé ralentit"; }
     @Override String saverPhotosHelp() { return "Vos photos, avec l'heure et la prochaine prière"; }

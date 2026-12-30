@@ -13,6 +13,7 @@ All notable changes to Afnon. Versions match `versionName` in `app/build.gradle`
 - Beside the favourites, every app in a column that turns; the further from the chosen one, the more they melt into the
   picture.
 - The Wi-Fi at the top of Home opens the network settings, and the next prayer is in gold.
+- On a TV that keeps its own home screen, this Home opens over it (Settings → Device turns that off).
 - Setup removes the original Afnon once this one runs. Updates come from this fork.
 - Settings keeps the essentials, see-through over the photos.
 

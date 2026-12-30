@@ -331,6 +331,12 @@ public class SettingsActivity extends Screen {
                     String help() { return t.deviceHelp(); }
                     void open() { startSafely(new Intent(Settings.ACTION_SETTINGS)); }
                 },
+                new Row(TOGGLE) {
+                    String label() { return t.overHomeRow(); }
+                    String help() { return t.overHomeHelp(); }
+                    boolean on() { return StockHome.on(c); }
+                    void set(boolean on) { StockHome.set(c, on); }
+                },
                 new Row(VALUE) {
                     String label() { return t.updateRow(); }
                     String help() { return t.updateHelp(Updates.state(), Updates.failure(), Updates.current(c), Updates.latest()); }

@@ -273,6 +273,7 @@ public class RemoteKeys extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         Redirects.onWindowChanged(this, event);
+        StockHome.onWindowChanged(this, event);
     }
 
     @Override

@@ -303,6 +303,8 @@ class Text {
     }
     String photosWebRow() { return ar ? "صور من الإنترنت" : "Photos from the internet"; }
     String photosWebHelp() { return ar ? "يجلب التلفاز مناظر مجانية جديدة كل يوم" : "The TV fetches new free landscapes every day"; }
+    String overHomeRow() { return ar ? "افتح أفنون دائمًا" : "Always open on Afnon Photos"; }
+    String overHomeHelp() { return ar ? "بدل الشاشة الرئيسية الأصلية للتلفاز" : "In place of the TV's own home screen"; }
     String photosMoveRow() { return ar ? "صور متحركة" : "Moving photos"; }
     String photosMoveHelp() { return ar ? "حركة بطيئة كالكاميرا · أوقفها إن أبطأت التلفاز" : "A slow move, like a camera · turn it off if the TV slows down"; }
     String saverPhotosHelp() { return ar ? "صورك مع الوقت والصلاة القادمة" : "Your photos, with the time and the next prayer"; }
