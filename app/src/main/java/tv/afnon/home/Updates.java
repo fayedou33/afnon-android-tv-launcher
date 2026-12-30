@@ -173,8 +173,6 @@ final class Updates {
                     set(INSTALLING);
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     PendingIntent done = PendingIntent.getBroadcast(c, id, new Intent(c, Result.class), flags);
-                    // Read by the remote buttons service as it starts again in the new version: Home then opens by itself.
-                    Prefs.of(c).edit().putLong("updating_at", System.currentTimeMillis()).commit();
                     s.commit(done.getIntentSender());
                 }
             } catch (IOException | RuntimeException e) {

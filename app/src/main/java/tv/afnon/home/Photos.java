@@ -28,8 +28,6 @@ final class Photos {
 
     /** Most of the user's own pictures kept on the TV, and the largest one accepted. */
     static final int MAX_OWN = 80, MAX_BYTES = 12 * 1024 * 1024;
-    /** The largest video accepted, and what must stay free on the TV after it. */
-    static final long MAX_VIDEO = 250L * 1024 * 1024, KEEP_FREE = 500L * 1024 * 1024;
     /** New landscapes a day, and how many are kept. */
     private static final int WEB_A_DAY = 12, WEB_KEEP = 36;
     private static final long DAY_MS = 24 * 3600_000L, RETRY_MS = 3600_000L;
@@ -53,10 +51,8 @@ final class Photos {
         return d;
     }
 
-    static boolean video(String path) { return path.endsWith(".mp4"); }
-
     private static List<File> jpgs(File dir) {
-        File[] f = dir.listFiles((d, n) -> n.endsWith(".jpg") || video(n));
+        File[] f = dir.listFiles((d, n) -> n.endsWith(".jpg"));
         List<File> out = f == null ? new ArrayList<>() : new ArrayList<>(Arrays.asList(f));
         Collections.sort(out);
         return out;
@@ -103,16 +99,10 @@ final class Photos {
     /** What is still to be shown before any picture comes again, in no order; and the last one shown. */
     private static final List<String> bag = new ArrayList<>();
     private static String shown = "";
-    private static int played, sincePlayed = 1;
-    /** Videos this TV could not play: passed over until the app starts again. */
-    private static final List<String> broken = new ArrayList<>();
-
-    static synchronized void cannotPlay(String path) { broken.add(path); }
 
     /** The next picture: each once, at random, before any is seen again. Null if there is none. */
     static synchronized String next(Context c) {
         List<String> all = all(c);
-        all.removeAll(broken);
         bag.retainAll(all);
         if (bag.isEmpty()) {
             bag.addAll(all);
@@ -121,17 +111,6 @@ final class Photos {
         }
         if (bag.isEmpty()) return null;
         shown = bag.remove(bag.size() - 1);
-        // One's own videos come every other time, however many pictures there are.
-        if (!video(shown) && sincePlayed++ > 0) {
-            List<String> videos = new ArrayList<>();
-            for (String p : all) if (video(p)) videos.add(p);
-            if (!videos.isEmpty()) {
-                bag.add(0, shown);
-                shown = videos.get(played++ % videos.size());
-                bag.remove(shown);
-            }
-        }
-        if (video(shown)) sincePlayed = 0;
         return shown;
     }
 
@@ -160,8 +139,6 @@ final class Photos {
 
     /** Saves a picture whole or not at all: written beside, checked, then renamed. */
     static boolean save(File dir, String name, InputStream in, long length) {
-        boolean video = video(name);
-        long most = video ? MAX_VIDEO : MAX_BYTES;
         File part = new File(dir, name + ".part");
         try {
             long done = 0;
@@ -171,22 +148,15 @@ final class Photos {
                 while ((length < 0 || done < length)
                         && (n = in.read(buf, 0, length < 0 ? buf.length : (int) Math.min(buf.length, length - done))) > 0) {
                     done += n;
-                    if (done > most) throw new IOException("too large");
+                    if (done > MAX_BYTES) throw new IOException("too large");
                     out.write(buf, 0, n);
                 }
             }
             if (length >= 0 && done != length) throw new IOException("cut short");
-            if (video) {
-                // MP4 and iPhone's MOV both begin with their size and "ftyp".
-                byte[] head = new byte[8];
-                try (java.io.DataInputStream first = new java.io.DataInputStream(new java.io.FileInputStream(part))) { first.readFully(head); }
-                if (!"ftyp".equals(new String(head, 4, 4, java.nio.charset.StandardCharsets.US_ASCII))) throw new IOException("not a video");
-            } else {
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(part.getPath(), o);
-                if (o.outWidth <= 0) throw new IOException("not a picture");
-            }
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(part.getPath(), o);
+            if (o.outWidth <= 0) throw new IOException("not a picture");
             if (part.renameTo(new File(dir, name))) return true;
         } catch (IOException ignored) {
             // Falls through to the clean-up.
