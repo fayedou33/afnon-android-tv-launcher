@@ -99,13 +99,21 @@
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|locale|layoutDirection"
             android:screenOrientation="landscape" />
 
+        <!-- Sending photos from a phone: the page it serves is up only while this is in front (PhotoServer). -->
+        <activity
+            android:name=".PhotosActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|locale|layoutDirection"
+            android:screenOrientation="landscape" />
+
         <!-- Also the remote's Settings button, from any app: its own task, so Back returns to what was playing. -->
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
-            android:taskAffinity="tv.afnon.home.settings"
+            android:taskAffinity="${applicationId}.settings"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|locale|layoutDirection"
             android:screenOrientation="landscape" />
 
@@ -116,7 +124,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
-            android:taskAffinity="tv.afnon.home.call"
+            android:taskAffinity="${applicationId}.call"
             android:theme="@style/Theme.Afnon.Call"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|locale|layoutDirection"
             android:screenOrientation="landscape" />
@@ -146,7 +154,7 @@
         <!-- What the phone installer reads and sets over ADB (SetupProvider). DUMP: the shell holds it, apps don't. -->
         <provider
             android:name=".SetupProvider"
-            android:authorities="tv.afnon.home.setup"
+            android:authorities="${applicationId}.setup"
             android:exported="true"
             android:readPermission="android.permission.DUMP"
             android:writePermission="android.permission.DUMP" />

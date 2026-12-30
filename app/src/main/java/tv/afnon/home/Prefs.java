@@ -333,6 +333,8 @@ final class Prefs {
 
         // Africa
         new City("nairobi", "نيروبي", "Nairobi", "كينيا", "Kenya", -1.2921, 36.8219, MWL),
+        new City("keur_massar", "كور ماسار", "Keur Massar", "السنغال", "Senegal", 14.7833, -17.3117, MWL),
+        new City("dakar", "داكار", "Dakar", "السنغال", "Senegal", 14.6928, -17.4467, MWL),
         new City("lagos", "لاغوس", "Lagos", "نيجيريا", "Nigeria", 6.5244, 3.3792, MWL),
         new City("johannesburg", "جوهانسبرغ", "Johannesburg", "جنوب أفريقيا", "South Africa", -26.2041, 28.0473, MWL),
 
@@ -343,7 +345,7 @@ final class Prefs {
     };
 
     static int cityIndex(Context c) {
-        String id = of(c).getString("city", "cairo");
+        String id = of(c).getString("city", "keur_massar");
         for (int i = 0; i < CITIES.length; i++) if (CITIES[i].id.equals(id)) return i;
         return 0;
     }
@@ -371,7 +373,7 @@ final class Prefs {
         {"United Kingdom", "France", "Germany", "Netherlands", "Belgium", "Austria", "Switzerland", "Italy", "Spain",
             "Bosnia and Herzegovina", "Denmark"},
         {"United States", "Canada"},
-        {"Kenya", "Nigeria", "South Africa"},
+        {"Senegal", "Kenya", "Nigeria", "South Africa"},
         {"Australia", "New Zealand"},
     };
 
@@ -519,9 +521,9 @@ final class Prefs {
 
     // ---------------------------------------------------------------- display
 
-    /** "system" (the TV's own Date & time setting, the default), "12" or "24". */
+    /** "system" (the TV's own Date & time setting), "12" or "24" (the default). */
     static String clock(Context c) {
-        return of(c).getString("clock", "system");
+        return of(c).getString("clock", "24");
     }
 
     static boolean clock24(Context c) {
@@ -559,12 +561,12 @@ final class Prefs {
         Tokens.use(theme(c), night(c));
     }
 
-    /** Settings → Display → Screensaver: the next prayer (the default), the Quran's verses in either order, or one a day. */
-    static final int SAVER_PRAYER = 0, SAVER_MUSHAF = 1, SAVER_REVELATION = 2, SAVER_DAY = 3;
-    private static final String[] SAVERS = {"prayer", "mushaf", "revelation", "day"};
+    /** Settings → Display → Screensaver: the next prayer, the Quran's verses in either order, one a day, or the photos (the default). */
+    static final int SAVER_PRAYER = 0, SAVER_MUSHAF = 1, SAVER_REVELATION = 2, SAVER_DAY = 3, SAVER_PHOTOS = 4;
+    private static final String[] SAVERS = {"prayer", "mushaf", "revelation", "day", "photos"};
 
     static int saver(Context c) {
-        return Math.max(0, java.util.Arrays.asList(SAVERS).indexOf(of(c).getString("saver", SAVERS[0])));
+        return Math.max(0, java.util.Arrays.asList(SAVERS).indexOf(of(c).getString("saver", SAVERS[SAVER_PHOTOS])));
     }
 
     static void setSaver(Context c, int saver) {

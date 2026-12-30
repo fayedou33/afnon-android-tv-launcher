@@ -7,11 +7,28 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId 'tv.afnon.home'
+        // Its own id: it installs beside the original Afnon instead of clashing with it.
+        applicationId 'tv.afnon.photos'
         minSdk 26
         targetSdk 34
-        versionCode 20
-        versionName '0.12'
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // The signing key stays out of the repository: AFNON_SIGNING names a properties file (storeFile, password).
+    def signing = System.getenv('AFNON_SIGNING')
+    if (signing) {
+        def p = new Properties()
+        file(signing).withInputStream { p.load(it) }
+        signingConfigs {
+            release {
+                storeFile file(p.storeFile)
+                storePassword p.password
+                keyAlias 'afnon'
+                keyPassword p.password
+            }
+        }
+        buildTypes.release.signingConfig signingConfigs.release
     }
 
     compileOptions {
@@ -22,5 +39,7 @@ android {
 
 dependencies {
     // Offline prayer-time calculation (no network, no transitive dependencies).
+    // The QR code on the My photos screen (no transitive dependencies).
+    implementation 'com.google.zxing:core:3.5.3'
     implementation 'com.batoulapps.adhan:adhan:1.2.1'
 }

@@ -58,45 +58,39 @@ public class MainActivity extends Screen {
     // Section labels sit 10px above the design (478 / 722) so the focus ring and 1.06 scale never touch them.
     private static final int LABEL_ABOVE_FAV = 468, LABEL_ABOVE_MORE = 712;
 
-    private static final int ARCH = 0, WIFI = 1, SETTINGS = 2, FAV = 3, M0 = 4, ALL = 9, RADIO = 10, NIGHT = 11, INPUTS = 12,
-        NODES = 13;
+    /** The row of small buttons under the favourites, start to end; it shows only while one of them is focused. */
+    private static final int ALL = 0, TODAY = 1, RADIO = 2, INPUTS = 3, PHOTOS = 4, SETTINGS = 5, NODES = 6;
+    /** The five prayers shown (sunrise is on the day's own screen). */
+    private static final int[] PRAYERS = {PrayerDay.FAJR, PrayerDay.DHUHR, PrayerDay.ASR, PrayerDay.MAGHRIB, PrayerDay.ISHA};
+    /** Left alone this long, Home shows only the picture and the time; any key brings the rest back. */
+    private static final long IDLE_MS = 3 * 60_000L;
 
     private final View[] nodes = new View[NODES];
-    private final TextView[] cellTag = new TextView[6], cellName = new TextView[6], cellTime = new TextView[6];
-    private final View[] cell = new View[6];
+    private final TextView[] prayerName = new TextView[5], prayerTime = new TextView[5];
     private final String[] nodeLabel = new String[NODES];
 
-    private TextView clock, gdate, hdate, wifiName;
-    private LinearLayout hints;
+    private TextView clock, date, prayerLine, toolLabel;
+    private LinearLayout prayers, tools;
+    private boolean idle;
+    private long lastKey;
     private PrayerDay day;
     private long lastMinute = -1;
-    /**
-     * The favourites row: its tiles and app names, and the last focused tile. Its size, four to six, drives the
-     * tiles' width and every move into and out of the row.
-     */
+    /** The favourites row: its tiles and app names, and the last focused tile. */
     private final List<FocusTile> favTiles = new ArrayList<>();
-    private final List<String> favNames = new ArrayList<>();
     private int lastFav;
-    private boolean archFocused;
     /** What Home was built with, so it rebuilds when All apps changes favourites or apps come and go. */
     private String builtApps = "";
-    /**
-     * The apps of the last build, with their names and icons: a night-mode switch rebuilds with them instead of
-     * asking the package manager again, which is slow on this TV.
-     */
-    private List<String> favApps, moreApps;
-    private int appCount;
+    private List<String> favApps;
     private final java.util.Map<String, Drawable> icons = new java.util.HashMap<>();
     private final java.util.Map<String, String> names = new java.util.HashMap<>();
-    private boolean sameApps;
     /** The reminder card (design/Home.dc.html, mode "approach") and the prayer it is for. */
     private LinearLayout card;
     private FocusTile cardOk, cardDay;
     private Date cardFor;
-    /** The radio's header pill and, while open, its card. */
-    private Icon radioIcon, playIcon;
-    private RadioBars pillBars, cardBars;
-    private TextView radioLabel, cardTitle, cardStatus, playLabel;
+    /** The radio's card, while open. */
+    private Icon playIcon;
+    private RadioBars cardBars;
+    private TextView cardTitle, cardStatus, playLabel;
     private LinearLayout radioCard;
     /** The card's buttons from the start side: Play/Stop, Station, Screen off. */
     private FocusTile cardPlay, cardStation, cardDark;
@@ -124,9 +118,10 @@ public class MainActivity extends Screen {
         }
         boolean changed = loadSettings(intent);
         if (changed) build();
-        // Home key from anywhere: back to Home with focus on the arch (FocusMap: Home key). Posted, because the
+        // Home key from anywhere: back to Home with focus on the first favourite. Posted, because the
         // window puts back its previously focused view when it regains focus after onNewIntent.
-        root.post(() -> nodes[ARCH].requestFocus());
+        wake();
+        root.post(this::focusHome);
         runTest(intent);
     }
 
@@ -199,11 +194,12 @@ public class MainActivity extends Screen {
         RemoteKeys.ensureOn(this);
         if (!builtApps.equals(appsKey())) build();
         lastMinute = -1;
-        updateWifi();
+        lastKey = android.os.SystemClock.uptimeMillis();
         super.onResume();
         Reminders.home = this::showReminder;
         Radio.listen(onRadio);
-        styleRadio();
+        wake();
+        Photos.refresh(this);
     }
 
     @Override
@@ -216,6 +212,8 @@ public class MainActivity extends Screen {
     @Override
     void onTick() {
         render(false);
+        if (!idle && card == null && radioCard == null && inputsPanel == null
+                && android.os.SystemClock.uptimeMillis() - lastKey > IDLE_MS) setIdle(true);
         // The prayer the card was about has arrived (the call takes over) or the card outlived its prayer.
         if (card != null && day != null && !day.nextTime.equals(cardFor)) dismissReminder();
     }
@@ -223,436 +221,253 @@ public class MainActivity extends Screen {
     // ---------------------------------------------------------------- layout
 
     @Override
+    boolean photoDim() { return false; }
+
+    @Override
     void build() {
         newRoot();
         card = null;   // a reminder card went with the old root
         tick.removeCallbacks(cardKeys);
         radioCard = null;
-        // The package manager is slow on this TV; a palette switch keeps the apps (and icons) it already has.
-        if (!sameApps || favApps == null) {
-            favApps = Apps.slots(this, t);
-            moreApps = Apps.more(this, t, 5);
-            appCount = Apps.installed(this).size();
-            builtApps = appsKey();
-            icons.clear();
-            names.clear();
-        }
-        sameApps = false;
         inputsPanel = null;
-        buildArch(488, 26, 12, Tokens.GOLD_200, 8);
+        idle = false;
+        favApps = Apps.slots(this, t);
+        builtApps = appsKey();
+        icons.clear();
+        names.clear();
 
-        nodes[ARCH] = archButton();
+        // The picture fills the screen; everything else is text and icons straight on it, with no frames.
 
-        // Courtyard: clock and dates, then Radio, Wi-Fi, Inputs, night mode and Settings at the end side.
         LinearLayout when = new LinearLayout(this);
         when.setOrientation(LinearLayout.VERTICAL);
-        clock = text(numbers, 96, Tokens.PLASTER_100);
+        clock = onPhoto(getResources().getFont(R.font.alexandria_light), 150);
         clock.setIncludeFontPadding(false);
-        clock.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         clock.setFontFeatureSettings("tnum");
-        // Under the clock the Hijri date (with the city) first, then the Gregorian, smaller and in mist.
-        hdate = text(ui400, 26, Tokens.PLASTER_100);
-        gdate = text(ui400, 24, Tokens.MIST_400);
+        date = onPhoto(ui400, 34);
         when.addView(clock);
-        when.addView(hdate);
-        when.addView(gdate);
-        ((LinearLayout.LayoutParams) hdate.getLayoutParams()).topMargin = Ui.ipx(6);
-        ((LinearLayout.LayoutParams) gdate.getLayoutParams()).topMargin = Ui.ipx(6);
+        when.addView(date);
         lineHeight(clock, 1f);
-        when.setClipChildren(false);
-        place(when, Tokens.COURT_X, 56, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ((LinearLayout.LayoutParams) date.getLayoutParams()).topMargin = Ui.ipx(14);
+        place(when, 96, 72, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
-        // Radio and Wi-Fi side by side, ending 20px before the Inputs button (or the night button, on a TV without
-        // inputs); then the night button and Settings, 20px apart.
-        nodes[INPUTS] = inputsButton();
-        nodes[RADIO] = radioPill();
-        nodes[WIFI] = wifiPill();
-        LinearLayout pills = new LinearLayout(this);
-        pills.setClipChildren(false);
-        float reach = FocusTile.REACH;
-        pills.addView(nodes[RADIO], new LinearLayout.LayoutParams(-2, Ui.ipx(72 + 2 * reach)));
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-2, Ui.ipx(72 + 2 * reach));
-        wlp.setMarginStart(Ui.ipx(20 - 2 * reach));
-        pills.addView(nodes[WIFI], wlp);
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        plp.setMarginEnd(Ui.ipx(1920 - (Tokens.COURT_X + Tokens.COURT_W) + (nodes[INPUTS] != null ? 3 : 2) * (72 + 20) - reach));
-        plp.topMargin = Ui.ipx(56 - reach);
-        root.addView(pills, plp);
-        nodes[NIGHT] = nightButton();
-        nodes[SETTINGS] = settingsButton();
-
-        // The prayer strip: information only, never focusable.
-        float cw = (Tokens.COURT_W - 5 * 12) / 6f;
-        for (int i = 0; i < 6; i++) {
-            LinearLayout v = new LinearLayout(this);
-            v.setOrientation(LinearLayout.VERTICAL);
-            v.setPadding(Ui.ipx(20), Ui.ipx(16), Ui.ipx(20), Ui.ipx(16));
-            cellTag[i] = text(ui400, 20, Tokens.PLASTER_100);
-            cellName[i] = text(ui400, 26, Tokens.PLASTER_100);
-            cellTime[i] = text(ui400, 34, Tokens.PLASTER_100);
-            cellTime[i].setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
-            cellTime[i].setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
-            cellTime[i].setFontFeatureSettings("tnum");
-            cellTime[i].setSingleLine(true);
-            v.addView(cellTag[i], new LinearLayout.LayoutParams(-1, 0, 1));
-            v.addView(cellName[i], new LinearLayout.LayoutParams(-1, -2));
-            v.addView(cellTime[i], new LinearLayout.LayoutParams(-1, -2));
-            lineHeight(cellName[i], 1.1f);
-            lineHeight(cellTime[i], 1.1f);
-            v.setClipChildren(false);
-            cell[i] = v;
-            place(v, Tokens.COURT_X + i * (cw + 12), 290, cw, 146);
-        }
-
-        TextView favLabel = caps(text(ui400, 22, Tokens.MIST_400));
-        favLabel.setText(t.fav());
-        place(favLabel, Tokens.COURT_X, LABEL_ABOVE_FAV, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        buildPrayers();
         buildFavourites();
-
-        TextView more = caps(text(ui400, 22, Tokens.MIST_400));
-        more.setText(t.more());
-        place(more, Tokens.COURT_X, LABEL_ABOVE_MORE, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        float mw = (Tokens.COURT_W - 5 * 20) / 6f;
-        for (int i = 0; i < 5; i++) {
-            nodes[M0 + i] = moreTile(i < moreApps.size() ? moreApps.get(i) : null, M0 + i, Tokens.COURT_X + i * (mw + 20), 764, mw);
-        }
-        nodes[ALL] = allAppsTile(Tokens.COURT_X + 5 * (mw + 20), 764, mw);
-
-        hints = new LinearLayout(this);
-        hints.setOrientation(LinearLayout.HORIZONTAL);
-        place(hints, Tokens.COURT_X, 962, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-
-        for (int i = 0; i < NODES; i++) {
-            final int n = i;
-            if (nodes[i] == null) continue;
-            nodes[i].setOnFocusChangeListener((v, has) -> { if (has) onNodeFocused(n); else if (n == ARCH) setArchFocused(false); });
-        }
+        buildTools();
 
         setContentView(root);
         lastMinute = -1;
         render(true);
-        // A rebuild in front (night mode, language) gets no onResume to fill in the network's name.
-        updateWifi();
-        nodes[ARCH].requestFocus();
+        photos.tick();
+        focusHome();
     }
 
-    private View archButton() {
-        FocusTile b = new FocusTile(this, 36);
-        b.setRest(0, Tokens.GOLD_400_60, 2);
+    /** White text on the picture, with a soft edge that keeps it readable over a bright one. */
+    private TextView onPhoto(Typeface tf, float size) {
+        TextView v = text(tf, size, 0xFFFFFFFF);
+        v.setShadowLayer(Ui.px(8), 0, Ui.px(2), 0x80000000);
+        return v;
+    }
+
+    /** The day's five prayers and, under them, the place and the time left. Information only, never focusable. */
+    private void buildPrayers() {
+        prayers = new LinearLayout(this);
+        prayers.setOrientation(LinearLayout.VERTICAL);
         LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER);
-        Icon compass = new Icon(this, Icon.COMPASS, 1.8f);
-        TextView label = text(ui400, 26, Tokens.PLASTER_100);
-        label.setText(t.today());
-        row.addView(compass, new LinearLayout.LayoutParams(Ui.ipx(30), Ui.ipx(30)));
+        for (int i = 0; i < PRAYERS.length; i++) {
+            LinearLayout one = new LinearLayout(this);
+            one.setOrientation(LinearLayout.VERTICAL);
+            one.setGravity(Gravity.CENTER_HORIZONTAL);
+            prayerName[i] = onPhoto(ui400, 26);
+            prayerTime[i] = onPhoto(ui400, 36);
+            prayerTime[i].setFontFeatureSettings("tnum");
+            for (TextView v : new TextView[] {prayerName[i], prayerTime[i]}) {
+                v.setSingleLine(true);
+                one.addView(v, new LinearLayout.LayoutParams(-2, -2));
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            if (i > 0) lp.setMarginStart(Ui.ipx(40));
+            row.addView(one, lp);
+        }
+        prayers.setGravity(Gravity.END);
+        prayers.addView(row, new LinearLayout.LayoutParams(-2, -2));
+        prayerLine = onPhoto(ui400, 26);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMarginStart(Ui.ipx(14));
-        row.addView(label, lp);
-        b.addView(row, new FrameLayout.LayoutParams(-1, -1));
-        b.setLook(f -> {
-            int c = f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100;
-            label.setTextColor(c);
-            compass.setColor(c);
-        });
-        b.setOnClickListener(v -> startActivity(new Intent(this, PrayerDayActivity.class)));
-        nodeLabel[ARCH] = t.today();
-        placeTile(b, 176, 904, 440, 72);
-        return b;
+        lp.gravity = Gravity.END;
+        lp.topMargin = Ui.ipx(18);
+        prayers.addView(prayerLine, lp);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        plp.setMarginEnd(Ui.ipx(96));
+        plp.topMargin = Ui.ipx(84);
+        root.addView(prayers, plp);
     }
 
-    private View wifiPill() {
-        FocusTile b = new FocusTile(this, 36);
-        b.setRest(Tokens.LAPIS_800, Tokens.LINE_SOFT, 2);
+    /** The favourites: each app's own icon and its name, centred along the bottom. The focused one grows. */
+    private void buildFavourites() {
+        favTiles.clear();
+        lastFav = 0;
+        int count = favApps.size();
+        float w = 230, h = 220, x = (1920 - count * w) / 2;
+        for (int i = 0; i < count; i++) {
+            String pkg = favApps.get(i);
+            FocusTile b = new FocusTile(this, 0).setBare().setFocusScale(1.25f);
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
+            ImageView icon = new ImageView(this);
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if (!icons.containsKey(pkg)) {
+                Drawable large = Apps.largeIcon(this, pkg);
+                icons.put(pkg, large != null ? large : Apps.icon(this, pkg));
+            }
+            icon.setImageDrawable(icons.get(pkg));
+            col.addView(icon, new LinearLayout.LayoutParams(Ui.ipx(120), Ui.ipx(120)));
+            String name = appName(pkg);
+            b.setContentDescription(name);
+            TextView label = onPhoto(ui400, 26);
+            label.setText(name);
+            label.setSingleLine(true);
+            label.setEllipsize(TextUtils.TruncateAt.END);
+            label.setGravity(Gravity.CENTER_HORIZONTAL);
+            label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Ui.ipx(14);
+            // Without their names, the focused one still says what it is.
+            boolean bare = Prefs.favIconsOnly(this);
+            col.addView(label, lp);
+            b.addView(col, new FrameLayout.LayoutParams(-1, -1));
+            b.setLook(f -> {
+                label.setAlpha(f ? 1f : bare ? 0f : 0.9f);
+                label.setTypeface(f ? ui600 : ui400);
+            });
+            b.setOnClickListener(v -> Apps.launch(this, pkg));
+            final int index = i;
+            b.setOnFocusChangeListener((v, has) -> {
+                if (!has) return;
+                lastFav = index;
+                showTools(false);
+            });
+            placeTile(b, x + i * w, 764, w, h);
+            favTiles.add(b);
+        }
+    }
+
+    /** All apps, today's prayers, radio, inputs, photos and settings: out of sight until Down is pressed. */
+    private void buildTools() {
+        for (int i = 0; i < NODES; i++) nodes[i] = null;
+        tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.VERTICAL);
+        tools.setGravity(Gravity.CENTER_HORIZONTAL);
+        tools.setClipChildren(false);
         LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.ipx(28), 0, Ui.ipx(28), 0);
-        Icon icon = new Icon(this, Icon.WIFI, 2f);
-        wifiName = text(ui400, 24, Tokens.PLASTER_100);
-        wifiName.setTextDirection(View.TEXT_DIRECTION_LTR);
-        row.addView(icon, new LinearLayout.LayoutParams(Ui.ipx(30), Ui.ipx(30)));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMarginStart(Ui.ipx(14));
-        row.addView(wifiName, lp);
-        b.addView(row, new FrameLayout.LayoutParams(-2, -1));
-        b.setLook(f -> {
-            int c = f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100;
-            wifiName.setTextColor(c);
-            icon.setColor(c);
-        });
-        b.setOnClickListener(v -> startSafely(new Intent(Settings.ACTION_WIFI_SETTINGS)));
-        nodeLabel[WIFI] = t.network();
-        return b;
-    }
-
-    private View settingsButton() {
-        FocusTile b = new FocusTile(this, 36);
-        b.setRest(Tokens.LAPIS_800, Tokens.LINE_SOFT, 2);
-        Icon gear = new Icon(this, Icon.GEAR, 1.8f);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.ipx(34), Ui.ipx(34), Gravity.CENTER);
-        b.addView(gear, lp);
-        b.setContentDescription(t.settings());
-        b.setLook(f -> gear.setColor(f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100));
-        b.setOnClickListener(v -> startSafely(new Intent(this, SettingsActivity.class)));
-        nodeLabel[SETTINGS] = t.settings();
-        placeEnd(b, 1920 - (Tokens.COURT_X + Tokens.COURT_W), 56, 72, 72);
-        return b;
-    }
-
-    /**
-     * Night mode, beside Settings: a full moon with a star while it is off, a sun while it is on. OK switches at
-     * once: every colour comes from {@link Tokens}, so Home is built again in the new palette (with the apps it
-     * already has) and focus stays here.
-     */
-    private View nightButton() {
-        FocusTile b = new FocusTile(this, 36);
-        b.setRest(Tokens.LAPIS_800, Tokens.LINE_SOFT, 2);
-        Icon icon = new Icon(this, Tokens.night ? Icon.SUN : Icon.NIGHT, 1.8f);
-        b.addView(icon, new FrameLayout.LayoutParams(Ui.ipx(34), Ui.ipx(34), Gravity.CENTER));
-        String label = Tokens.night ? t.nightOff() : t.nightOn();
-        b.setContentDescription(label);
-        b.setLook(f -> icon.setColor(f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100));
-        b.setOnClickListener(v -> {
-            Prefs.setNight(this, !Tokens.night);
-            loadSettings(null);
-            // Back to day: the icons kept for the rebuild drop night mode's filter (each was mutated for it).
-            if (!Tokens.night) for (Drawable d : icons.values()) if (d != null) d.setColorFilter(null);
-            sameApps = true;
-            build();
-            nodes[NIGHT].requestFocus();
-        });
-        nodeLabel[NIGHT] = label;
-        placeEnd(b, 1920 - (Tokens.COURT_X + Tokens.COURT_W) + 72 + 20, 56, 72, 72);
-        return b;
-    }
-
-    /**
-     * The round Inputs button before the night button, for remotes without a Source button. Opens what the Source button
-     * opens, the TV's own inputs screen; where the firmware has none (the stock launcher gone, say), Afnon's panel
-     * of the TV's sources. Null (no button) where it has neither.
-     */
-    private View inputsButton() {
-        if (Inputs.list(this).isEmpty() && Inputs.screen(this) == null) return null;
-        FocusTile b = new FocusTile(this, 36);
-        b.setRest(Tokens.LAPIS_800, Tokens.LINE_SOFT, 2);
-        Icon icon = new Icon(this, Icon.INPUT, 1.8f);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.ipx(34), Ui.ipx(34), Gravity.CENTER);
-        b.addView(icon, lp);
-        b.setContentDescription(t.inputs());
-        b.setLook(f -> icon.setColor(f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100));
-        b.setOnClickListener(v -> {
+        row.setClipChildren(false);
+        tool(row, ALL, Icon.GRID, t.allTitle(), () -> startSafely(new Intent(this, AllAppsActivity.class)));
+        tool(row, TODAY, Icon.COMPASS, t.today(), () -> startSafely(new Intent(this, PrayerDayActivity.class)));
+        tool(row, RADIO, Icon.RADIO, t.radio(), this::showRadioCard);
+        if (!Inputs.list(this).isEmpty() || Inputs.screen(this) != null) tool(row, INPUTS, Icon.INPUT, t.inputs(), () -> {
             Intent screen = Inputs.screen(this);
             if (screen != null) startSafely(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             else showInputsPanel(Inputs.list(this));
         });
-        nodeLabel[INPUTS] = t.inputs();
-        placeEnd(b, 1920 - (Tokens.COURT_X + Tokens.COURT_W) + 2 * (72 + 20), 56, 72, 72);
-        return b;
+        tool(row, PHOTOS, Icon.PHOTO, t.photos(), () -> startSafely(new Intent(this, PhotosActivity.class)));
+        tool(row, SETTINGS, Icon.GEAR, t.settings(), () -> startSafely(new Intent(this, SettingsActivity.class)));
+        toolLabel = onPhoto(ui500, 28);
+        tools.addView(toolLabel);
+        tools.addView(row);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = Ui.ipx(48);
+        root.addView(tools, lp);
+        tools.setAlpha(0f);
     }
 
-    /**
-     * The favourites row at the design's place (520): every favourite in view, four to six tiles sharing the
-     * courtyard's width. Four are the design's 248 px tiles, exactly as before; five and six are narrower, with a
-     * little less padding and smaller names so they still read. Icons only (Settings → Display) puts a large
-     * icon in the middle of each; six leave little room round it, so there an icon
-     * that fills its square is the tile, as tall as the row.
-     */
-    private void buildFavourites() {
-        boolean iconsOnly = Prefs.favIconsOnly(this);
-        int count = Math.max(Apps.FAVOURITE_SLOTS, Math.min(favApps.size(), Apps.FAVOURITES_MAX));
-        float gap = Tokens.LAYOUT_GAP_FAVOURITES, h = Tokens.LAYOUT_TILE_FAVOURITE_HEIGHT;
-        float w = (Tokens.COURT_W - (count - 1) * gap) / count;
-        if (iconsOnly && count == Apps.FAVOURITES_MAX) {
-            w = h;
-            gap = (Tokens.COURT_W - count * w) / (count - 1);
-        }
-        favTiles.clear();
-        favNames.clear();
-        for (int i = 0; i < count; i++) {
-            String pkg = i < favApps.size() ? favApps.get(i) : null;
-            FocusTile b = favouriteTile(pkg, iconsOnly, count);
-            placeTile(b, Tokens.COURT_X + i * (w + gap), 520, w, h);
-            final int index = i;
-            b.setOnFocusChangeListener((v, has) -> { if (has) onFavFocused(index); });
-            favTiles.add(b);
-            favNames.add(appName(pkg));
-        }
+    private void tool(LinearLayout row, int n, int kind, String label, Runnable open) {
+        FocusTile b = new FocusTile(this, 0).setBare().setFocusScale(1.35f);
+        Icon icon = new Icon(this, kind, 1.8f);
+        b.addView(icon, new FrameLayout.LayoutParams(Ui.ipx(44), Ui.ipx(44), Gravity.CENTER));
+        b.setContentDescription(label);
+        b.setLook(f -> icon.setColor(f ? 0xFFFFFFFF : 0xB3FFFFFF));
+        b.setOnClickListener(v -> open.run());
+        b.setOnFocusChangeListener((v, has) -> {
+            if (!has) return;
+            toolLabel.setText(label);
+            showTools(true);
+        });
+        nodeLabel[n] = label;
+        nodes[n] = b;
+        row.addView(b, new LinearLayout.LayoutParams(Ui.ipx(110), Ui.ipx(90)));
+    }
+
+    /** The buttons take the favourites' place, and give it back. */
+    private void showTools(boolean on) {
+        tools.animate().alpha(on ? 1f : 0f).setDuration(200).start();
+        for (View f : favTiles) f.animate().alpha(on ? 0f : 1f).setDuration(200).start();
+    }
+
+    /** Only the picture and the time, or everything again. */
+    private void setIdle(boolean on) {
+        idle = on;
+        boolean onTools = tools.hasFocus();
+        prayers.animate().alpha(on ? 0f : 1f).setDuration(800).start();
+        for (View f : favTiles) f.animate().alpha(on || onTools ? 0f : 1f).setDuration(on ? 800 : 200).start();
+        tools.animate().alpha(!on && onTools ? 1f : 0f).setDuration(on ? 800 : 200).start();
+    }
+
+    private void wake() {
+        lastKey = android.os.SystemClock.uptimeMillis();
+        if (idle) setIdle(false);
+    }
+
+    /** Focus on the favourites, where Home starts; on All apps if there are none. */
+    private void focusHome() {
         lastFav = 0;
+        focusFav(0);
     }
 
-    private FocusTile favouriteTile(String pkg, boolean iconsOnly, int count) {
-        FocusTile b = new FocusTile(this, Tokens.RADIUS_TILE);
-        ImageView icon = new ImageView(this);
-        if (!icons.containsKey(pkg)) {
-            Drawable large = iconsOnly ? Apps.largeIcon(this, pkg) : null;
-            icons.put(pkg, large != null ? large : Apps.icon(this, pkg));
-        }
-        Apps.showIcon(icon, icons.get(pkg));
-        String name = appName(pkg);
-        // TalkBack reads this in both modes; as icons only it is the tile's only name.
-        b.setContentDescription(name);
-        if (iconsOnly) {
-            // The name moves to the hints; the icon takes the tile, or with six is the tile, with its corners. A round
-            // or see-through icon keeps the tile behind it.
-            boolean whole = count == Apps.FAVOURITES_MAX && Apps.fillsSquare(icons.get(pkg));
-            float radius = Ui.px(whole ? Tokens.RADIUS_TILE : Tokens.RADIUS_CELL);
-            if (whole) b.setRest(0, 0, 0);
-            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            icon.setOutlineProvider(new ViewOutlineProvider() {
-                @Override
-                public void getOutline(View v, Outline o) {
-                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius);
-                }
-            });
-            icon.setClipToOutline(true);
-            int size = whole ? -1 : Ui.ipx(112);
-            b.addView(icon, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
-        } else {
-            // Four as in the design; five and six a step smaller each, so names keep most of their letters.
-            int step = count - Apps.FAVOURITE_SLOTS, pad = 24 - 4 * step;
-            LinearLayout col = new LinearLayout(this);
-            col.setOrientation(LinearLayout.VERTICAL);
-            col.setPadding(Ui.ipx(pad), Ui.ipx(22), Ui.ipx(pad), Ui.ipx(22));
-            icon.setScaleType(ImageView.ScaleType.FIT_START);
-            TextView label = text(ui500, (Apps.isLatin(name) ? 28 : 30) - 2 * step, Tokens.PLASTER_100);
-            label.setText(name);
-            label.setSingleLine(true);
-            label.setEllipsize(TextUtils.TruncateAt.END);
-            label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            col.addView(icon, new LinearLayout.LayoutParams(Ui.ipx(48), Ui.ipx(48)));
-            col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
-            col.addView(label, new LinearLayout.LayoutParams(-1, -2));
-            b.addView(col, new FrameLayout.LayoutParams(-1, -1));
-            b.setLook(f -> label.setTextColor(f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100));
-        }
-        b.setOnClickListener(v -> { if (pkg != null) Apps.launch(this, pkg); });
-        return b;
-    }
-
-    /** Focuses favourite i, kept within the row. */
     private void focusFav(int i) {
-        if (favTiles.isEmpty()) return;
-        favTiles.get(Math.max(0, Math.min(favTiles.size() - 1, i))).requestFocus();
+        if (favTiles.isEmpty()) nodes[ALL].requestFocus();
+        else favTiles.get(Math.max(0, Math.min(favTiles.size() - 1, i))).requestFocus();
     }
 
     private String appName(String pkg) {
-        if (pkg == null) return "";
         if (!names.containsKey(pkg)) names.put(pkg, Apps.name(this, t, pkg));
         return names.get(pkg);
     }
 
-    private View moreTile(String pkg, int node, float x, float y, float w) {
-        FocusTile b = new FocusTile(this, Tokens.RADIUS_CELL);
-        String name = appName(pkg);
-        TextView label = text(ui400, 22, Tokens.PLASTER_100);
-        label.setText(name);
-        label.setMaxLines(2);
-        label.setEllipsize(TextUtils.TruncateAt.END);
-        label.setPadding(Ui.ipx(18), Ui.ipx(18), Ui.ipx(18), Ui.ipx(18));
-        label.setGravity(Gravity.BOTTOM | Gravity.START);
-        b.addView(label, new FrameLayout.LayoutParams(-1, -1));
-        b.setLook(f -> label.setTextColor(f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100));
-        b.setOnClickListener(v -> { if (pkg != null) Apps.launch(this, pkg); });
-        nodeLabel[node] = name;
-        placeTile(b, x, y, w, 112);
-        return b;
-    }
-
-    private View allAppsTile(float x, float y, float w) {
-        FocusTile b = new FocusTile(this, Tokens.RADIUS_CELL);
-        b.setRest(0, Tokens.LINE_DASH, 2).setDashed();
-        TextView label = text(ui400, 22, Tokens.PLASTER_100);
-        // Two lines: the dashed tile is too narrow for "All apps · N" on one.
-        label.setText(t.all(appCount));
-        label.setPadding(Ui.ipx(12), Ui.ipx(18), Ui.ipx(12), Ui.ipx(18));
-        label.setGravity(Gravity.BOTTOM | Gravity.START);
-        b.addView(label, new FrameLayout.LayoutParams(-1, -1));
-        b.setLook(f -> label.setTextColor(f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100));
-        b.setOnClickListener(v -> startActivity(new Intent(this, AllAppsActivity.class)));
-        nodeLabel[ALL] = t.allTitle();
-        placeTile(b, x, y, w, 112);
-        return b;
-    }
-
     // ---------------------------------------------------------------- live content
 
-    /** Called every second. Recomputes the prayer day once a minute; the countdown changes every call. */
+    /** Called every second. The day is worked out again once a minute, and at once when a prayer's time comes. */
     private void render(boolean force) {
         Date now = now();
         long minute = now.getTime() / 60000;
-        if (force || minute != lastMinute || day == null) {
-            lastMinute = minute;
-            day = new PrayerDay(this, now);
-            renderMinute(now);
-        }
-        if (secondsUntil(day.nextTime, now) == 0) {
-            // The prayer time has arrived: move on to the next one at once.
-            day = new PrayerDay(this, new Date(now.getTime() + 1000));
-            renderMinute(now);
-        }
-        renderCountdown(day, now, archFocused);
-    }
+        if (!force && minute == lastMinute && day != null && secondsUntil(day.nextTime, now) > 0) return;
+        lastMinute = minute;
+        day = new PrayerDay(this, now);
+        if (secondsUntil(day.nextTime, now) == 0) day = new PrayerDay(this, new Date(now.getTime() + 1000));
 
-    private void renderMinute(Date now) {
         readClockFormat();
-        clock.setText(displayTime(now, 0.4f));
-        gdate.setText(gregorian(now));
-        hdate.setText(hijri(day) + t.sep() + t.city());
+        clock.setText(time(now, 0.35f));
+        date.setText(longDate(t, now));
 
-        String[] names = t.prayerNames();
-        if (day.friday) names[PrayerDay.DHUHR] = t.jumuah();
-        String nextTime = time(day.nextTime, 1f).toString();
-        String label = t.nextPrayer(), name = names[day.nextIndex];
-        String sub = t.adhanAt() + " " + nextTime + t.sep() + t.city(), sub2 = dayNote(now);
-        if (day.friday && day.nextIndex == PrayerDay.DHUHR) label = t.jumuahLabel();
-        if (day.ramadan && day.nextIndex == PrayerDay.MAGHRIB) {
-            label = t.iftarIn();
-            name = t.iftar();
-            sub = t.prayerNames()[PrayerDay.MAGHRIB] + " " + nextTime + t.sep() + t.city();
-        }
-        archLabel.setText(label);
-        archName.setText(name);
-        archSub.setText(t.d(sub));
-        archSub2.setText(t.d(sub2));
-        archSub2.setVisibility(sub2.isEmpty() ? View.GONE : View.VISIBLE);
-
-        for (int i = 0; i < 6; i++) {
-            String tag = i == day.nowIndex ? t.nowTag() : (i == day.nextIndex ? t.nextTag() : "");
-            // After Isha the Fajr shown is tomorrow's; the Maghrib is always today's.
-            boolean tomorrows = i == PrayerDay.FAJR && day.times[i].after(day.times[PrayerDay.MAGHRIB]);
-            if (i == PrayerDay.FAJR && (tomorrows ? day.ramadanTomorrow : day.ramadanDay)) tag = t.suhoorTag();
-            if (day.ramadanDay && i == PrayerDay.MAGHRIB) tag = t.iftarTag();
-            boolean past = i != day.nextIndex && !day.times[i].after(now);
-            int bg, fg, ring = 0;
-            boolean bold;
-            if (i == day.nowIndex) { bg = Tokens.CURRENT_FILL; fg = Tokens.CURRENT_TEXT; bold = true; }
-            else if (i == day.nextIndex) { bg = 0; fg = Tokens.GOLD_400; ring = Tokens.GOLD_400; bold = true; }
-            else if (past) { bg = Tokens.LAPIS_800_60; fg = Tokens.MIST_400; bold = false; }
-            else { bg = Tokens.LAPIS_800; fg = Tokens.PLASTER_100; bold = false; }
-            GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(Ui.px(Tokens.RADIUS_CELL));
-            g.setColor(bg);
-            if (ring != 0) g.setStroke(Ui.ipx(3), ring);
-            cell[i].setBackground(g);
-            cellTag[i].setText(tag);
-            cellName[i].setText(names[i]);
-            // English 12-hour ("12:41 PM") is too wide for a cell at 34px; Arabic's ص/م is narrow enough.
-            float timeSize = Ui.px(!h24 && !t.ar ? 30 : 34);
-            if (cellTime[i].getTextSize() != timeSize) {
-                cellTime[i].setTextSize(TypedValue.COMPLEX_UNIT_PX, timeSize);
-                lineHeight(cellTime[i], 1.1f);
+        String[] all = t.prayerNames();
+        if (day.friday) all[PrayerDay.DHUHR] = t.jumuah();
+        for (int i = 0; i < PRAYERS.length; i++) {
+            int n = PRAYERS[i];
+            boolean next = n == day.nextIndex;
+            prayerName[i].setText(all[n]);
+            prayerTime[i].setText(time(day.times[n], 0.55f));
+            for (TextView v : new TextView[] {prayerName[i], prayerTime[i]}) {
+                v.setTypeface(next ? ui600 : ui400);
+                v.setAlpha(next ? 1f : 0.85f);
             }
-            cellTime[i].setText(time(day.times[i], 0.55f));
-            Typeface tf = bold ? ui600 : ui400;
-            for (TextView v : new TextView[] {cellTag[i], cellName[i], cellTime[i]}) v.setTextColor(fg);
-            cellTag[i].setTypeface(ui400);
-            cellName[i].setTypeface(tf);
-            cellTime[i].setTypeface(tf);
-            if (!t.ar) cellTag[i].setLetterSpacing(0.2f);
         }
+        long left = (secondsUntil(day.nextTime, now) + 59) / 60;
+        String name = day.ramadan && day.nextIndex == PrayerDay.MAGHRIB ? t.iftar() : all[day.nextIndex];
+        String line = t.city() + t.sep() + name + " " + t.inMinutes(left, duration(left * 60, false)), note = dayNote(now);
+        prayerLine.setText(note.isEmpty() ? line : note + "\n" + line);
+        prayerLine.setGravity(Gravity.END);
     }
 
     /**
-     * The arch's second line: all that the day brings, side by side. Al-Kahf on a Friday; the days to Ramadan, from 1 Rajab;
+     * What the line under the prayers says besides: all that the day brings, side by side. Al-Kahf on a Friday; the days to Ramadan, from 1 Rajab;
      * in Ramadan the suhoor, tonight's at night, by day tomorrow's, and none on the last day. Empty when there is nothing.
      */
     private String dayNote(Date now) {
@@ -668,109 +483,29 @@ public class MainActivity extends Screen {
         return String.join(t.sep(), notes);
     }
 
-    private void updateWifi() {
-        if (wifiName == null) return;
-        String ssid = ssid();
-        wifiName.setText(ssid == null ? "Wi-Fi" : ssid);
-    }
-
     // ---------------------------------------------------------------- focus
 
-    /** A favourite took focus: its name in the hints, the only place it shows as icons only. */
-    private void onFavFocused(int i) {
-        lastFav = i;
-        setArchFocused(false);
-        List<String> h = new ArrayList<>();
-        h.add(t.hintOk(t.open(favNames.get(i))));
-        h.add(t.hintMore());
-        setHints(hints, h);
-    }
-
-    /** Every focus node and favourite on or off at once, while a card or panel holds the focus. */
+    /** Every button and favourite on or off at once, while a card or panel holds the focus. */
     private void setNodesFocusable(boolean on) {
         for (View n : nodes) if (n != null) n.setFocusable(on);
         for (View f : favTiles) f.setFocusable(on);
     }
 
-    private void onNodeFocused(int n) {
-        setArchFocused(n == ARCH);
-        List<String> h = new ArrayList<>();
-        if (n == ARCH) {
-            h.add(t.hintOk(t.today()));
-            h.add(t.hintApps());
-        } else if (n == RADIO || n == NIGHT || n == INPUTS) {
-            h.add(t.hintOk(nodeLabel[n]));
-        } else if (n >= M0) {
-            h.add(t.hintOk(n == ALL ? nodeLabel[n] : t.open(nodeLabel[n])));
-            h.add(t.hintFavs());
-        } else {
-            h.add(t.hintOk(nodeLabel[n]));
-        }
-        setHints(hints, h);
-    }
-
-    private void setArchFocused(boolean f) {
-        archFocused = f;
-        if (arch != null) render(false);
-    }
-
     // ---------------------------------------------------------------- radio
 
-    /** The header pill: "Radio" with a broadcast icon when off; level bars and "On air" (gold outline) when on. */
-    private View radioPill() {
-        FocusTile b = new FocusTile(this, 36);
-        b.setRest(Tokens.LAPIS_800, Tokens.LINE_SOFT, 2);
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.ipx(28), 0, Ui.ipx(28), 0);
-        FrameLayout glyph = new FrameLayout(this);
-        radioIcon = new Icon(this, Icon.RADIO, 2f);
-        glyph.addView(radioIcon, new FrameLayout.LayoutParams(-1, -1));
-        pillBars = new RadioBars(this, 3);
-        glyph.addView(pillBars, new FrameLayout.LayoutParams(Ui.ipx(22), Ui.ipx(22), Gravity.CENTER));
-        radioLabel = text(ui400, 24, Tokens.PLASTER_100);
-        radioLabel.setSingleLine(true);
-        row.addView(glyph, new LinearLayout.LayoutParams(Ui.ipx(30), Ui.ipx(30)));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMarginStart(Ui.ipx(14));
-        row.addView(radioLabel, lp);
-        b.addView(row, new FrameLayout.LayoutParams(-2, -1));
-        nodes[RADIO] = b;
-        b.setLook(f -> styleRadio());
-        b.setOnClickListener(v -> showRadioCard());
-        nodeLabel[RADIO] = t.station(Radio.station(this));
-        return b;
-    }
-
-    /** Puts the pill and the open card in step with the radio. */
+    /** Puts the open card in step with the radio. */
     private void styleRadio() {
-        if (radioLabel == null || nodes[RADIO] == null) return;
-        nodeLabel[RADIO] = t.station(Radio.station(this));
+        if (radioCard == null) return;
         int state = Radio.state();
-        boolean on = Radio.on(), playing = state == Radio.PLAYING;
-        boolean focused = nodes[RADIO].isFocused();
-        // The pill keeps to a short word; "retrying" reads as connecting there, the card says more.
-        int shown = state == Radio.RETRYING ? Radio.CONNECTING : state;
-        radioLabel.setText(on ? t.radioStatus(shown) : t.radio());
-        radioIcon.setVisibility(on ? View.GONE : View.VISIBLE);
-        pillBars.setVisibility(on ? View.VISIBLE : View.GONE);
-        pillBars.setLive(playing);
-        int fg = focused ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100;
-        radioLabel.setTextColor(fg);
-        radioIcon.setColor(fg);
-        pillBars.setColor(focused ? Tokens.FOCUS_TEXT : Tokens.GOLD_400);
-        ((FocusTile) nodes[RADIO]).setRest(Tokens.LAPIS_800, on ? Tokens.GOLD_400_60 : Tokens.LINE_SOFT, 2);
-        if (radioCard != null) {
-            cardTitle.setText(t.station(Radio.station(this)));
-            cardStatus.setText(t.stationWhere(Radio.station(this)) + t.sep() + t.radioStatus(state));
-            cardBars.setLive(playing);
-            playLabel.setText(on ? t.radioStop() : t.radioPlay());
-            playIcon.setKind(on ? Icon.STOP : Icon.PLAY);
-        }
+        cardTitle.setText(t.station(Radio.station(this)));
+        cardStatus.setText(t.stationWhere(Radio.station(this)) + t.sep() + t.radioStatus(state));
+        cardBars.setLive(state == Radio.PLAYING);
+        playLabel.setText(Radio.on() ? t.radioStop() : t.radioPlay());
+        playIcon.setKind(Radio.on() ? Icon.STOP : Icon.PLAY);
     }
 
     /**
-     * The card under the pill: the station, its state and live bars; Play/Stop (focused), Station and Screen off.
+     * The radio's card: the station, its state and live bars; Play/Stop (focused), Station and Screen off.
      * Station opens Settings' station list over Home (groups, then stations); playing radio moves to the pick. Back
      * closes the card and the radio carries on. Built like the reminder card, in the lapis of the header.
      */
@@ -780,9 +515,9 @@ public class MainActivity extends Screen {
         radioCard.setOrientation(LinearLayout.VERTICAL);
         radioCard.setPadding(Ui.ipx(36), Ui.ipx(30), Ui.ipx(36), Ui.ipx(30));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Tokens.LAPIS_700);
+        bg.setColor(Ui.GLASS_CARD);
         bg.setCornerRadius(Ui.px(24));
-        bg.setStroke(Ui.ipx(2), Tokens.GOLD_400_60);
+        bg.setStroke(Ui.ipx(2), 0x40FFFFFF);
         radioCard.setBackground(bg);
         radioCard.setClipChildren(false);
         radioCard.setClipToPadding(false);
@@ -790,15 +525,15 @@ public class MainActivity extends Screen {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         cardBars = new RadioBars(this, 5);
-        cardBars.setColor(Tokens.GOLD_400);
+        cardBars.setColor(0xFFFFFFFF);
         top.addView(cardBars, new LinearLayout.LayoutParams(Ui.ipx(72), Ui.ipx(64)));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
-        TextView label = caps(text(ui400, 20, Tokens.MIST_400));
+        TextView label = caps(text(ui400, 20, 0xD9FFFFFF));
         label.setText(t.radio());
-        cardTitle = text(displayBold, 48, Tokens.PLASTER_100);
+        cardTitle = text(displayBold, 48, 0xFFFFFFFF);
         cardTitle.setText(t.station(Radio.station(this)));
-        cardStatus = text(ui400, 24, Tokens.GOLD_400);
+        cardStatus = text(ui400, 24, 0xFFFFFFFF);
         words.addView(label);
         words.addView(cardTitle);
         words.addView(cardStatus);
@@ -811,12 +546,12 @@ public class MainActivity extends Screen {
         LinearLayout buttons = new LinearLayout(this);
         buttons.setClipChildren(false);
         playIcon = new Icon(this, Icon.PLAY, 2f);
-        playLabel = text(ui400, 24, Tokens.PLASTER_100);
+        playLabel = text(ui400, 24, 0xFFFFFFFF);
         cardPlay = radioButton(playIcon, playLabel, t.radioPlay());
         cardPlay.setOnClickListener(v -> Radio.toggle(this));
-        cardStation = radioButton(new Icon(this, Icon.RADIO, 2f), text(ui400, 24, Tokens.PLASTER_100), t.stationRow());
+        cardStation = radioButton(new Icon(this, Icon.RADIO, 2f), text(ui400, 24, 0xFFFFFFFF), t.stationRow());
         cardStation.setOnClickListener(v -> chooseStation(this::styleRadio));
-        cardDark = radioButton(new Icon(this, Icon.MOON, 2f), text(ui400, 24, Tokens.PLASTER_100), t.screenOff());
+        cardDark = radioButton(new Icon(this, Icon.MOON, 2f), text(ui400, 24, 0xFFFFFFFF), t.screenOff());
         cardDark.setOnClickListener(v -> {
             closeRadioCard(true);
             ScreenOffActivity.start(this);
@@ -833,7 +568,7 @@ public class MainActivity extends Screen {
         blp.setMarginStart(-Ui.ipx(r));
         radioCard.addView(buttons, blp);
 
-        TextView note = text(ui400, 20, Tokens.MIST_400);
+        TextView note = text(ui400, 20, 0xD9FFFFFF);
         note.setText(t.radioNote());
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
         nlp.topMargin = Ui.ipx(20 - r);
@@ -847,21 +582,6 @@ public class MainActivity extends Screen {
         setNodesFocusable(false);
         styleRadio();
         cardPlay.requestFocus();
-        cardHints(cardPlay);
-    }
-
-    private void cardHints(View focused) {
-        if (radioCard == null || hints == null) return;
-        List<String> h = new ArrayList<>();
-        h.add(t.hintOk(focused == cardDark ? t.screenOff() : focused == cardStation ? t.stationRow()
-            : (Radio.on() ? t.radioStop() : t.radioPlay())));
-        h.add(t.hintClose());
-        setHints(hints, h);
-    }
-
-    @Override
-    LinearLayout hintLine() {
-        return hints;
     }
 
     /** The station list over the card: the card's buttons step aside, then Station takes focus back. */
@@ -875,7 +595,7 @@ public class MainActivity extends Screen {
     /** A 68px pill on the card with an icon: lapis at rest, gold when focused. */
     private FocusTile radioButton(Icon icon, TextView v, String label) {
         FocusTile b = new FocusTile(this, 34);
-        b.setRest(Tokens.LAPIS_900, Tokens.LINE_SOFT, 2);
+        b.setRest(Ui.GLASS, 0x40FFFFFF, 2);
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.ipx(28), 0, Ui.ipx(32), 0);
@@ -886,10 +606,9 @@ public class MainActivity extends Screen {
         row.addView(v, lp);
         b.addView(row, new FrameLayout.LayoutParams(-2, -1));
         b.setLook(f -> {
-            int c = f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100;
+            int c = f ? Ui.ON_FOCUS : 0xFFFFFFFF;
             v.setTextColor(c);
             icon.setColor(c);
-            if (f) cardHints(b);
         });
         return b;
     }
@@ -914,15 +633,15 @@ public class MainActivity extends Screen {
         if (inputsPanel != null || card != null || sources.isEmpty()) return;
         closeRadioCard(false);
         inputsPanel = new FrameLayout(this);
-        inputsPanel.setBackgroundColor(Tokens.SCRIM_PANEL);
+        inputsPanel.setBackgroundColor(0x40000000);
         inputsPanel.setClipChildren(false);
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPaddingRelative(Ui.ipx(56), Ui.ipx(56), Ui.ipx(48), Ui.ipx(56));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Tokens.LAPIS_800);
-        bg.setStroke(Ui.ipx(2), Tokens.GOLD_400_60);
+        bg.setColor(Ui.GLASS_CARD);
+        bg.setStroke(Ui.ipx(2), 0x40FFFFFF);
         panel.setBackground(bg);
         panel.setClipChildren(false);
         panel.setClipToPadding(false);
@@ -930,9 +649,9 @@ public class MainActivity extends Screen {
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         Icon mihrab = new Icon(this, Icon.MIHRAB, 1.4f);
-        mihrab.setColor(Tokens.GOLD_400);
+        mihrab.setColor(0xFFFFFFFF);
         head.addView(mihrab, new LinearLayout.LayoutParams(Ui.ipx(56), Ui.ipx(56)));
-        TextView title = text(displayBold, 56, Tokens.PLASTER_100);
+        TextView title = text(displayBold, 56, 0xFFFFFFFF);
         title.setText(t.inputs());
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
         tlp.setMarginStart(Ui.ipx(18));
@@ -990,13 +709,13 @@ public class MainActivity extends Screen {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.ipx(24), 0, Ui.ipx(24), 0);
 
-        TextView badge = text(ui600, 16, Tokens.PLASTER_100);
+        TextView badge = text(ui600, 16, 0xFFFFFFFF);
         badge.setText(s.badge);
         badge.setGravity(Gravity.CENTER);
         badge.setSingleLine(true);
         badge.setTextDirection(View.TEXT_DIRECTION_LTR);
         GradientDrawable badgeBg = new GradientDrawable();
-        badgeBg.setColor(Tokens.LAPIS_900);
+        badgeBg.setColor(0x4D000000);
         badgeBg.setCornerRadius(Ui.px(Tokens.RADIUS_BADGE));
         badge.setBackground(badgeBg);
         row.addView(badge, new LinearLayout.LayoutParams(Ui.ipx(60), Ui.ipx(44)));
@@ -1004,7 +723,7 @@ public class MainActivity extends Screen {
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
         boolean known = s.connected != null, on = !known || s.connected;
-        int rest = on ? Tokens.PLASTER_100 : Tokens.MIST_400;
+        int rest = on ? 0xFFFFFFFF : 0xD9FFFFFF;
         TextView name = text(ui500, 30, rest);
         name.setText(s.tuner ? t.inputChannels() : s.name);
         name.setSingleLine(true);
@@ -1029,17 +748,17 @@ public class MainActivity extends Screen {
 
         b.addView(row, new FrameLayout.LayoutParams(-1, -1));
         b.setLook(f -> {
-            int fg = f ? Tokens.FOCUS_TEXT : rest;
+            int fg = f ? Ui.ON_FOCUS : rest;
             name.setTextColor(fg);
             status.setTextColor(fg);
-            badge.setTextColor(f ? Tokens.GOLD_400 : Tokens.PLASTER_100);
-            badgeBg.setStroke(f ? 0 : Ui.ipx(1), Tokens.LINE_SOFT);
+            badge.setTextColor(f ? 0xFFFFFFFF : 0xFFFFFFFF);
+            badgeBg.setStroke(f ? 0 : Ui.ipx(1), 0x40FFFFFF);
             if (on) {
-                dotBg.setColor(f ? Tokens.FOCUS_TEXT : Tokens.GOLD_400);
+                dotBg.setColor(f ? Ui.ON_FOCUS : 0xFFFFFFFF);
                 dotBg.setStroke(0, 0);
             } else {
                 dotBg.setColor(0);
-                dotBg.setStroke(Ui.ipx(2), f ? Tokens.FOCUS_TEXT : Tokens.MIST_400);
+                dotBg.setStroke(Ui.ipx(2), f ? Ui.ON_FOCUS : 0xD9FFFFFF);
             }
         });
         b.setOnClickListener(v -> {
@@ -1085,20 +804,19 @@ public class MainActivity extends Screen {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.ipx(36), Ui.ipx(32), Ui.ipx(36), Ui.ipx(32));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Tokens.CARD_FILL);
+        bg.setColor(Ui.GLASS_CARD);
         bg.setCornerRadius(Ui.px(24));
-        bg.setStroke(Ui.ipx(6), Tokens.ON_PLASTER_BORDER);
         card.setBackground(bg);
         card.setClipChildren(false);
         card.setClipToPadding(false);
 
         String[] names = t.prayerNames();
         if (day.friday) names[PrayerDay.DHUHR] = t.jumuah();
-        TextView label = caps(text(ui400, 20, Tokens.ON_PLASTER_LABEL));
+        TextView label = caps(text(ui400, 20, 0xD9FFFFFF));
         label.setText(t.apLabel());
-        TextView title = text(displayBold, 52, Tokens.CARD_TEXT);
+        TextView title = text(displayBold, 52, 0xFFFFFFFF);
         title.setText(t.apTitle(names[day.nextIndex], Reminders.minutesLeft(day, now), duration(secondsUntil(day.nextTime, now), false)));
-        TextView sub = text(ui400, 24, Tokens.ON_PLASTER_SECONDARY);
+        TextView sub = text(ui400, 24, 0xD9FFFFFF);
         sub.setText(t.apSub(time(day.nextTime, 1f)));
         card.addView(label);
         card.addView(title);
@@ -1108,9 +826,9 @@ public class MainActivity extends Screen {
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setClipChildren(false);
-        cardOk = cardButton(t.apOk(), true);
+        cardOk = cardButton(t.apOk());
         cardOk.setOnClickListener(v -> dismissReminder());
-        cardDay = cardButton(t.dayTitle(), false);
+        cardDay = cardButton(t.dayTitle());
         cardDay.setOnClickListener(v -> {
             dismissReminder();
             startSafely(new Intent(this, PrayerDayActivity.class));
@@ -1135,22 +853,19 @@ public class MainActivity extends Screen {
         tick.postDelayed(cardKeys, Tokens.MOTION_KEY_PAUSE_MS);
         root.addView(card, lp);
         setNodesFocusable(false);
-        List<String> h = new ArrayList<>();
-        h.add(t.hintOk(t.apOk()));
-        h.add(t.hintBackHome().replace(t.home(), t.dismiss()));
-        setHints(hints, h);
+        wake();
     }
 
-    /** A 68px pill on the cream card: lapis (Got it) or outlined; gold when focused. */
-    private FocusTile cardButton(String label, boolean filled) {
+    /** A 68px pill on the card: see-through, white when focused. */
+    private FocusTile cardButton(String label) {
         FocusTile b = new FocusTile(this, 34);
-        b.setRest(filled ? Tokens.LAPIS_900 : 0, Tokens.ON_PLASTER_BUTTON_BORDER, filled ? 0 : 2);
-        TextView v = text(ui400, 24, filled ? Tokens.PLASTER_100 : Tokens.CARD_TEXT);
+        b.setRest(Ui.GLASS, 0, 0);
+        TextView v = text(ui400, 24, 0xFFFFFFFF);
         v.setText(label);
         v.setGravity(Gravity.CENTER);
         v.setPadding(Ui.ipx(32), 0, Ui.ipx(32), 0);
         b.addView(v, new FrameLayout.LayoutParams(-2, -1));
-        b.setLook(f -> v.setTextColor(f ? Tokens.FOCUS_TEXT : (filled ? Tokens.PLASTER_100 : Tokens.CARD_TEXT)));
+        b.setLook(f -> v.setTextColor(f ? Ui.ON_FOCUS : 0xFFFFFFFF));
         return b;
     }
 
@@ -1160,12 +875,23 @@ public class MainActivity extends Screen {
         root.removeView(card);
         card = null;
         setNodesFocusable(true);
-        nodes[ARCH].requestFocus();
+        focusFav(lastFav);
     }
+
+    /** The key that brought Home back from idle, until it is let go. */
+    private int wakeKey;
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
+        // The first key only brings the apps back: nothing opens unseen.
+        if (idle && e.getAction() == KeyEvent.ACTION_DOWN) wakeKey = k;
+        wake();
+        if (wakeKey == k && k != KeyEvent.KEYCODE_TV_INPUT) {
+            if (e.getAction() == KeyEvent.ACTION_UP) wakeKey = 0;
+            return true;
+        }
+        wakeKey = 0;
         // Source, where the firmware leaves it to the app in front (CVTE) and nothing else opens the source menu.
         if (k == KeyEvent.KEYCODE_TV_INPUT) {
             Intent source = FirmwareKeys.sourceMenu(this);
@@ -1230,8 +956,8 @@ public class MainActivity extends Screen {
             return super.dispatchKeyEvent(e);
         }
         if (k == KeyEvent.KEYCODE_BACK) {
-            // Back on Home returns focus to the arch and never leaves Home.
-            if (e.getAction() == KeyEvent.ACTION_UP) nodes[ARCH].requestFocus();
+            // Back on Home returns to the favourites and never leaves Home.
+            if (e.getAction() == KeyEvent.ACTION_UP) focusFav(lastFav);
             return true;
         }
         if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT
@@ -1242,58 +968,28 @@ public class MainActivity extends Screen {
         return super.dispatchKeyEvent(e);
     }
 
-    /** design/FocusMap.dc.html, written for LTR; in Arabic every Left/Right swaps. */
+    /** Left and Right along the row in front, Down to the buttons, Up back to the favourites; mirrored in Arabic. */
     private void move(int key) {
-        if (rtl && key == KeyEvent.KEYCODE_DPAD_LEFT) key = KeyEvent.KEYCODE_DPAD_RIGHT;
-        else if (rtl && key == KeyEvent.KEYCODE_DPAD_RIGHT) key = KeyEvent.KEYCODE_DPAD_LEFT;
-        int from = currentNode();
-        if (from < 0) { nodes[ARCH].requestFocus(); return; }
-        boolean left = key == KeyEvent.KEYCODE_DPAD_LEFT, right = key == KeyEvent.KEYCODE_DPAD_RIGHT;
-        boolean up = key == KeyEvent.KEYCODE_DPAD_UP, down = key == KeyEvent.KEYCODE_DPAD_DOWN;
-        // The header reaches the row's second, next-to-last and last tile, however many there are; four is the
-        // design's FocusMap (RADIO 2nd, WIFI 3rd, the rest 4th).
-        int to = -1, fav = -1;
-        int n = favTiles.size(), last = n - 1;
-        switch (from) {
-            case ARCH: if (right) fav = 0; else if (up) to = RADIO; break;
-            case RADIO: if (down) fav = 1; else to = left ? ARCH : right ? WIFI : -1; break;
-            case WIFI:
-                if (down) fav = last - 1;
-                else to = left ? RADIO : right ? (nodes[INPUTS] != null ? INPUTS : NIGHT) : -1;
-                break;
-            case INPUTS: if (down) fav = last; else to = left ? WIFI : right ? NIGHT : -1; break;
-            case NIGHT: if (down) fav = last; else to = left ? (nodes[INPUTS] != null ? INPUTS : WIFI) : right ? SETTINGS : -1; break;
-            case SETTINGS: if (down) fav = last; else to = left ? NIGHT : -1; break;
-            case FAV: {
-                int i = favTiles.indexOf(getCurrentFocus());
-                if (left) { if (i == 0) to = ARCH; else fav = i - 1; }
-                else if (right) { if (i < last) fav = i + 1; }
-                // The way back up from each header button lands on the tile it came down to.
-                else if (up) to = i == last ? SETTINGS : i == last - 1 ? WIFI : RADIO;
-                // Down to the More tile below: four skip the middle as before, five keep to their own side of
-                // it, six sit straight over the six below.
-                else to = M0 + (n == 4 ? new int[] {0, 1, 3, 4} : n == 5 ? new int[] {0, 1, 3, 4, 5}
-                    : new int[] {0, 1, 2, 3, 4, 5})[i];
-                break;
-            }
-            default: {
-                int i = from - M0;
-                if (left) to = i == 0 ? ARCH : from - 1;
-                else if (right) to = from == ALL ? -1 : from + 1;
-                else if (up) fav = lastFav;
-            }
-        }
-        if (fav >= 0) focusFav(fav);
-        else if (to >= 0 && nodes[to] != null) nodes[to].requestFocus();
-    }
-
-    private int currentNode() {
         View f = getCurrentFocus();
-        // Nothing focused is no node: nodes[FAV] is never set, so the loop below would answer FAV for it.
-        if (f == null) return -1;
-        if (favTiles.contains(f)) return FAV;
-        for (int i = 0; i < NODES; i++) if (nodes[i] == f) return i;
-        return -1;
+        int step = key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
+        if (rtl) step = -step;
+        int fav = favTiles.indexOf(f);
+        if (fav >= 0) {
+            if (step != 0) focusFav(fav + step);
+            else if (key == KeyEvent.KEYCODE_DPAD_DOWN) nodes[ALL].requestFocus();
+            return;
+        }
+        int at = java.util.Arrays.asList(nodes).indexOf(f);
+        if (f == null || at < 0 || key == KeyEvent.KEYCODE_DPAD_UP) {
+            focusFav(lastFav);
+            return;
+        }
+        if (step == 0) return;
+        // A TV without inputs has a gap in the list.
+        for (at += step; at >= 0 && at < NODES; at += step) if (nodes[at] != null) {
+            nodes[at].requestFocus();
+            return;
+        }
     }
 
     // ---------------------------------------------------------------- apps

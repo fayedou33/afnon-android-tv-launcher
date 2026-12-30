@@ -4,6 +4,14 @@ All notable changes to Afnon. Versions match `versionName` in `app/build.gradle`
 
 ## [Unreleased]
 
+### Added
+- Afnon Photos: photos behind every screen and in the screensaver, your own (sent from a phone) or new landscapes every day.
+- French, and Keur Massar and Dakar.
+
+### Changed
+- Home shows only the time, the prayers and the favourites, with no frames; the other buttons appear with Down.
+- Settings keeps the essentials, see-through over the photos.
+
 ## [0.12] - 2026-12-25
 
 ### Fixed

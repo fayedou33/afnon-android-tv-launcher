@@ -62,10 +62,10 @@ public class AllAppsActivity extends Screen {
         tiles.clear();
 
         backButton = new FocusTile(this, 36);
-        backButton.setRest(Tokens.LAPIS_800, Tokens.LINE_SOFT, 2);
+        backButton.setRest(Ui.GLASS, 0x40FFFFFF, 2);
         Icon back = new Icon(this, Icon.BACK, 2f);
         backButton.addView(back, new FrameLayout.LayoutParams(Ui.ipx(32), Ui.ipx(32), Gravity.CENTER));
-        backButton.setLook(f -> back.setColor(f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100));
+        backButton.setLook(f -> back.setColor(f ? Ui.ON_FOCUS : 0xFFFFFFFF));
         backButton.setContentDescription(t.back());
         backButton.setOnClickListener(v -> finish());
         backButton.setOnFocusChangeListener((v, has) -> { if (has) info(t.back(), t.hintBackHome()); });
@@ -73,9 +73,9 @@ public class AllAppsActivity extends Screen {
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text(displayBold, 64, Tokens.PLASTER_100);
+        TextView title = text(displayBold, 64, 0xFFFFFFFF);
         title.setText(t.allTitle());
-        count = text(ui400, 26, Tokens.MIST_400);
+        count = text(ui400, 26, 0xD9FFFFFF);
         count.setText(t.d(String.valueOf(apps.size())));
         head.addView(title);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
@@ -88,13 +88,13 @@ public class AllAppsActivity extends Screen {
         place(head, 96 + 72 + 28, 56, ViewGroup.LayoutParams.WRAP_CONTENT, 72);
 
         chip = new FocusTile(this, 36);
-        chip.setRest(0, Tokens.GOLD_400, 2);
+        chip.setRest(Ui.GLASS, 0, 0);
         LinearLayout cr = new LinearLayout(this);
         cr.setGravity(Gravity.CENTER_VERTICAL);
         cr.setPadding(Ui.ipx(28), 0, Ui.ipx(28), 0);
         Icon mihrab = new Icon(this, Icon.MIHRAB, 2f);
-        chipLabel = text(ui400, 26, Tokens.GOLD_400);
-        chipTime = text(display, 32, Tokens.PLASTER_100);
+        chipLabel = text(ui400, 26, 0xFFFFFFFF);
+        chipTime = text(display, 32, 0xFFFFFFFF);
         chipTime.setTextDirection(View.TEXT_DIRECTION_LTR);
         chipTime.setIncludeFontPadding(false);
         cr.addView(mihrab, new LinearLayout.LayoutParams(Ui.ipx(26), Ui.ipx(26)));
@@ -106,9 +106,9 @@ public class AllAppsActivity extends Screen {
         cr.addView(chipTime, lp2);
         chip.addView(cr, new FrameLayout.LayoutParams(-2, -1));
         chip.setLook(f -> {
-            chipLabel.setTextColor(f ? Tokens.FOCUS_TEXT : Tokens.GOLD_400);
-            chipTime.setTextColor(f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100);
-            mihrab.setColor(f ? Tokens.FOCUS_TEXT : Tokens.GOLD_400);
+            chipLabel.setTextColor(f ? Ui.ON_FOCUS : 0xFFFFFFFF);
+            chipTime.setTextColor(f ? Ui.ON_FOCUS : 0xFFFFFFFF);
+            mihrab.setColor(f ? Ui.ON_FOCUS : 0xFFFFFFFF);
         });
         chip.setOnClickListener(v -> startActivity(new Intent(this, PrayerDayActivity.class)));
         chip.setOnFocusChangeListener((v, has) -> { if (has) info(t.today(), t.hintOk(t.today())); });
@@ -124,14 +124,14 @@ public class AllAppsActivity extends Screen {
         // Info bar: the focused app on the start side, key hints on the end side.
         FrameLayout bar = new FrameLayout(this);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Tokens.LAPIS_800);
+        bg.setColor(Ui.GLASS);
         bg.setCornerRadius(Ui.px(18));
         bar.setBackground(bg);
         bar.setPadding(Ui.ipx(32), Ui.ipx(24), Ui.ipx(32), Ui.ipx(24));
         LinearLayout who = new LinearLayout(this);
         who.setOrientation(LinearLayout.VERTICAL);
-        infoName = text(ui500, 30, Tokens.PLASTER_100);
-        infoNote = text(ui400, 22, Tokens.MIST_400);
+        infoName = text(ui500, 30, 0xFFFFFFFF);
+        infoNote = text(ui400, 22, 0xD9FFFFFF);
         who.addView(infoName);
         who.addView(infoNote);
         ((LinearLayout.LayoutParams) infoNote.getLayoutParams()).topMargin = Ui.ipx(6);
@@ -142,7 +142,7 @@ public class AllAppsActivity extends Screen {
         h.add(t.hintHold());
         h.add(t.hintBackHome());
         for (int i = 0; i < h.size(); i++) {
-            TextView k = text(ui400, 22, Tokens.MIST_400);
+            TextView k = text(ui400, 22, 0xD9FFFFFF);
             k.setText(h.get(i));
             k.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
@@ -182,7 +182,7 @@ public class AllAppsActivity extends Screen {
             top.addView(star, new FrameLayout.LayoutParams(Ui.ipx(26), Ui.ipx(26), Gravity.END | Gravity.TOP));
         }
         String name = Apps.name(this, t, pkg);
-        TextView label = text(ui500, 26, Tokens.PLASTER_100);
+        TextView label = text(ui500, 26, 0xFFFFFFFF);
         label.setText(name);
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
@@ -193,13 +193,9 @@ public class AllAppsActivity extends Screen {
 
         final Icon starIcon = star;
         b.setLook(f -> {
-            int fg = f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100;
+            int fg = f ? Ui.ON_FOCUS : 0xFFFFFFFF;
             label.setTextColor(fg);
-            if (starIcon != null) starIcon.setColor(f ? Tokens.FOCUS_TEXT : Tokens.GOLD_400);
-            GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(Ui.px(14));
-            g.setColor(f ? Tokens.LAPIS_900 : Tokens.LAPIS_700);
-            mono.setBackground(g);
+            if (starIcon != null) starIcon.setColor(f ? Ui.ON_FOCUS : 0xFFFFFFFF);
         });
         b.setOnClickListener(v -> Apps.launch(this, pkg));
         b.setOnFocusChangeListener((v, has) -> {
@@ -344,7 +340,7 @@ public class AllAppsActivity extends Screen {
         menuActions.add(null);
 
         menu = new FrameLayout(this);
-        menu.setBackgroundColor(Tokens.SCRIM_MENU);
+        menu.setBackgroundColor(0x66000000);
         menu.setClickable(true);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -353,11 +349,11 @@ public class AllAppsActivity extends Screen {
         card.setClipToPadding(false);
         card.setPadding(Ui.ipx(48), Ui.ipx(40), Ui.ipx(48), Ui.ipx(40));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Tokens.LAPIS_800);
+        bg.setColor(Ui.GLASS_CARD);
         bg.setCornerRadius(Ui.px(24));
-        bg.setStroke(Ui.ipx(2), Tokens.GOLD_400_60);
+        bg.setStroke(Ui.ipx(2), 0x40FFFFFF);
         card.setBackground(bg);
-        TextView title = text(displayBold, 48, Tokens.GOLD_400);
+        TextView title = text(displayBold, 48, 0xFFFFFFFF);
         String name = Apps.name(this, t, pkg);
         title.setText(name);
         title.setTextDirection(Apps.isLatin(name) ? View.TEXT_DIRECTION_LTR : View.TEXT_DIRECTION_RTL);
@@ -366,13 +362,13 @@ public class AllAppsActivity extends Screen {
         for (int i = 0; i < labels.size(); i++) {
             FocusTile item = new FocusTile(this, 36);
             item.setFocusScale(1.04f);
-            item.setRest(Tokens.LAPIS_700, 0, 0);
-            TextView l = text(ui400, 26, Tokens.PLASTER_100);
+            item.setRest(Ui.GLASS, 0, 0);
+            TextView l = text(ui400, 26, 0xFFFFFFFF);
             l.setText(labels.get(i));
             l.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             l.setPadding(Ui.ipx(32), 0, Ui.ipx(32), 0);
             item.addView(l, new FrameLayout.LayoutParams(-1, -1));
-            item.setLook(f -> l.setTextColor(f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100));
+            item.setLook(f -> l.setTextColor(f ? Ui.ON_FOCUS : 0xFFFFFFFF));
             float r = FocusTile.REACH;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.ipx(72 + 2 * r));
             lp.topMargin = Ui.ipx(i == 0 ? 24 - r : 12 - 2 * r);

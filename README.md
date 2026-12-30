@@ -4,6 +4,11 @@
 
 **An Android TV home screen built around the prayer day.**
 
+> **Afnon Photos** (this fork): French, photos behind every screen, no frames, prayer times for Keur Massar and Dakar. The
+> landscapes come from [Lorem Picsum](https://picsum.photos) (Unsplash photos), once a day; Settings → Photos d'internet turns
+> that off. Your own photos are sent from a phone on the same Wi-Fi and stay on the TV. The rest of this page is the original
+> project's.
+
 <p dir="rtl"><b>أفنون: شاشة رئيسية لتلفاز أندرويد، تدور حول يوم الصلاة: المواقيت والقبلة والأذان وإذاعة القرآن الكريم.</b></p>
 
 Arabic first (RTL), English and Indonesian · Offline prayer times for 245 cities · 16 adhan voices · Qibla · 19 Quran radio stations and reciters

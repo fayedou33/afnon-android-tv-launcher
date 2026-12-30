@@ -19,7 +19,7 @@ final class ArchView extends View {
 
     ArchView(Context c) {
         super(c);
-        fill.setColor(Tokens.LAPIS_800);
+        fill.setColor(0x66000000);
         stroke.setStyle(Paint.Style.STROKE);
         inner.setStyle(Paint.Style.STROKE);
         inner.setColor(Tokens.ARCH_INNER);

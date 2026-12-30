@@ -86,7 +86,7 @@ public final class SetupProvider extends ContentProvider {
             .put("version", version)
             .put("api", API)
             .put("city", Prefs.city(c).id)
-            .put("locale", Prefs.of(c).getString("locale", "system"))
+            .put("locale", Prefs.of(c).getString("locale", "fr"))
             .put("adhan", Prefs.adhan(c))
             .put("remind_voice", Prefs.remindVoice(c))
             .put("announce", Prefs.announce(c));
@@ -137,7 +137,7 @@ public final class SetupProvider extends ContentProvider {
                 for (int i = 0; i < Prefs.CITIES.length; i++) if (Prefs.CITIES[i].id.equals(value)) Prefs.setCity(c, i);
                 break;
             case "locale":
-                if (Arrays.asList("ar", "en", "id", "system").contains(value)) Prefs.of(c).edit().putString("locale", value).apply();
+                if (Arrays.asList("ar", "en", "id", "fr", "system").contains(value)) Prefs.of(c).edit().putString("locale", value).apply();
                 break;
             case "favourites": {
                 List<String> favs = new ArrayList<>();

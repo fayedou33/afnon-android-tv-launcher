@@ -42,7 +42,7 @@ final class QiblaView extends View {
         c.save();
         c.scale(k, k);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(Tokens.LAPIS_900);
+        p.setColor(0x4D000000);
         c.drawCircle(180, 180, 160, p);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(2);

@@ -9,7 +9,7 @@ import android.view.View;
 /** Stroke icons on a 24px grid in the current colour, so they follow focus (README: Iconography). */
 final class Icon extends View {
     static final int WIFI = 0, GEAR = 1, COMPASS = 2, BELL = 3, BACK = 4, STAR = 5, MIHRAB = 6, RADIO = 7, PLAY = 8, STOP = 9, MOON = 10,
-        INPUT = 11, NIGHT = 12, SUN = 13;
+        INPUT = 11, NIGHT = 12, SUN = 13, GRID = 14, PHOTO = 15;
 
     private int kind;
     private final float strokeOn24;
@@ -105,6 +105,25 @@ final class Icon extends View {
             path.lineTo(8 * k, 19 * k);
             path.close();
             p.setStyle(Paint.Style.FILL);
+            c.drawPath(path, p);
+        } else if (kind == GRID) {
+            // Four squares: all apps.
+            for (int i = 0; i < 4; i++) {
+                float x = i % 2 == 0 ? 4 : 13.5f, y = i < 2 ? 4 : 13.5f;
+                r.set(x * k, y * k, (x + 6.5f) * k, (y + 6.5f) * k);
+                c.drawRoundRect(r, 1.5f * k, 1.5f * k, p);
+            }
+        } else if (kind == PHOTO) {
+            // A picture: a frame, a sun and two hills.
+            r.set(3 * k, 5 * k, 21 * k, 19 * k);
+            c.drawRoundRect(r, 2 * k, 2 * k, p);
+            c.drawCircle(8.5f * k, 9.5f * k, 1.5f * k, p);
+            path.reset();
+            path.moveTo(3.5f * k, 17 * k);
+            path.lineTo(9 * k, 13 * k);
+            path.lineTo(12 * k, 15.5f * k);
+            path.lineTo(16 * k, 11 * k);
+            path.lineTo(20.5f * k, 15.5f * k);
             c.drawPath(path, p);
         } else if (kind == STOP) {
             p.setStyle(Paint.Style.FILL);

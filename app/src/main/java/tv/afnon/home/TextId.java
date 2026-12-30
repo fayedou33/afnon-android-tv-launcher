@@ -239,6 +239,16 @@ final class TextId extends Text {
         return v == Math.rint(v) ? String.valueOf((int) v) : String.valueOf(v);
     }
 
+    // Photos
+    @Override String photos() { return "Foto saya"; }
+    @Override String photosTip() { return "Arahkan kamera ponsel ke kode ini, lalu pilih foto Anda di halaman yang terbuka."; }
+    @Override String photosWifi() { return "Ponsel harus memakai Wi-Fi yang sama dengan TV."; }
+    @Override String photosNoNetwork() { return "TV tidak tersambung ke jaringan."; }
+    @Override String photosCount(int n) { return n == 0 ? "Belum ada foto: pemandangan contoh ditampilkan." : d(n + " foto di TV"); }
+    @Override String photosWebRow() { return "Foto dari internet"; }
+    @Override String photosWebHelp() { return "TV mengambil pemandangan gratis baru setiap hari"; }
+    @Override String saverPhotosHelp() { return "Foto Anda, dengan waktu dan salat berikutnya"; }
+
     // Settings
     @Override String sectionPrayer() { return "Jadwal salat"; }
     @Override String sectionAdjust() { return "Sesuaikan waktu"; }
@@ -283,7 +293,7 @@ final class TextId extends Text {
     @Override String adhanHelp() { return "Diputar saat masuk waktu · bisa dimatikan per salat"; }
     @Override String language() { return "Bahasa"; }
     @Override String languageHelp() { return "“TV” mengikuti bahasa TV"; }
-    @Override String[] languages() { return new String[] {"TV", "العربية", "English", "Indonesia"}; }
+    @Override String[] languages() { return new String[] {"TV", "العربية", "English", "Indonesia", "Français"}; }
     @Override String digits() { return "Angka"; }
     @Override String clockRow() { return "Jam"; }
     @Override String clockHelp() { return "“TV” mengikuti pengaturan waktu TV"; }
@@ -299,7 +309,7 @@ final class TextId extends Text {
     @Override String nightOff() { return "Matikan mode malam"; }
     @Override String saverRow() { return "Screensaver"; }
     @Override String[] savers() {
-        return new String[] {"Salat berikutnya", "Al-Qur'an, urutan mushaf", "Al-Qur'an, urutan turunnya", "Ayat hari ini"};
+        return new String[] {"Salat berikutnya", "Al-Qur'an, urutan mushaf", "Al-Qur'an, urutan turunnya", "Ayat hari ini", "Foto saya"};
     }
     @Override String saverPrayerHelp() { return "Waktu, tanggal, dan salat berikutnya"; }
     @Override String saverVerseHelp(int surah, int ayah) { return "Berlanjut dari " + verseRef(surah, ayah); }

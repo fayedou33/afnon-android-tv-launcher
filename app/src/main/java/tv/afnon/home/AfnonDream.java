@@ -70,6 +70,10 @@ public class AfnonDream extends DreamService {
     /** Prefs.SAVER_*, and whether it is one of the verses' (false too when their text can't be read). */
     private int saver;
     private boolean verses;
+    /** The photos (Prefs.SAVER_PHOTOS), filling the screen behind the time and the next prayer; else null. */
+    private PhotoView photos;
+    /** The size of what drifts, in design px. */
+    private float groupW = W, groupH = H;
     /** Counts attaches and detaches: what an earlier one started (the text's reading, a fade) sees it is over. */
     private int session;
     private Mushaf mushaf;
@@ -85,6 +89,7 @@ public class AfnonDream extends DreamService {
         @Override
         public void run() {
             render();
+            if (photos != null && !dark) photos.tick();
             long now = System.currentTimeMillis();
             if (verses) {
                 // Not while the screen is dark for the radio: no verse goes by unseen.
@@ -121,8 +126,12 @@ public class AfnonDream extends DreamService {
         setContentView(root);
 
         saver = Prefs.saver(this);
-        verses = saver != Prefs.SAVER_PRAYER;
-        if (verses) versesUp(ui, ink, dim, gold);
+        verses = saver != Prefs.SAVER_PRAYER && saver != Prefs.SAVER_PHOTOS;
+        photos = null;
+        groupW = W;
+        groupH = H;
+        if (saver == Prefs.SAVER_PHOTOS) photosUp(ui);
+        else if (verses) versesUp(ui, ink, dim, gold);
         else prayerUp(ui, display, numbers, ink, dim, gold);
     }
 
@@ -162,6 +171,33 @@ public class AfnonDream extends DreamService {
 
         // The design's own spot first; drifting starts a minute later.
         place(1140, 250);
+        lastDrift = System.currentTimeMillis();
+    }
+
+    /** The photos as on Home, with the time, the date and the next prayer in a corner that moves every minute. */
+    private void photosUp(Typeface ui) {
+        setScreenBright(true);
+        photos = new PhotoView(this, false);
+        root.addView(photos, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        clock = text(getResources().getFont(R.font.alexandria_light), 128, 0xFFFFFFFF);
+        clock.setIncludeFontPadding(false);
+        date = text(ui, 30, 0xFFFFFFFF);
+        next = text(ui, 30, 0xFFFFFFFF);
+        left = text(ui, 26, 0xFFFFFFFF);
+        col.addView(clock, wrap(0));
+        col.addView(date, wrap(10));
+        col.addView(next, wrap(22));
+        col.addView(left, wrap(4));
+        col.addView(radioRow(ui, 0xFFFFFFFF, 0xFFFFFFFF), wrap(16));
+        for (TextView v : new TextView[] {clock, date, next, left}) v.setShadowLayer(Ui.px(8), 0, Ui.px(2), 0x80000000);
+        groupW = 620;
+        groupH = 380;
+        group = new FrameLayout(this);
+        group.addView(col, new FrameLayout.LayoutParams(-1, -2));
+        root.addView(group, new FrameLayout.LayoutParams(Ui.ipx(groupW), Ui.ipx(groupH), Gravity.TOP | Gravity.LEFT));
+        place(96, 1080 - 56 - groupH);
         lastDrift = System.currentTimeMillis();
     }
 
@@ -420,9 +456,10 @@ public class AfnonDream extends DreamService {
                 clock.setText(Screen.clock(t, now, h24, 0.35f, marker));
                 // The widest times (10:00 م, 10:00 PM) are wider than the arch at full size: on two lines, they pushed the
                 // last line out of it.
-                Screen.fit(clock, 128, 96, Ui.px(W - 2 * 20));
+                Screen.fit(clock, 128, 96, Ui.px(groupW - 2 * 20));
                 Screen.lineHeight(clock, 1f);
-                date.setText(t.d(Screen.weekday(t, day) + t.sep() + day.hijriDay + " " + t.hijriMonths()[day.hijriMonth]));
+                if (photos != null) date.setText(Screen.longDate(t, now));
+                else date.setText(t.d(Screen.weekday(t, day) + t.sep() + day.hijriDay + " " + t.hijriMonths()[day.hijriMonth]));
                 next.setText(prayer.toString());
             }
         }
@@ -459,6 +496,7 @@ public class AfnonDream extends DreamService {
         else if (verseAt > 0) verseAt += now - Math.max(darkAt, verseAt);
         if (on && ScreenOffActivity.audioOnly(this)) return;
         if (group != null) group.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+        if (photos != null) photos.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
         if (getWindow() != null) {
             android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.screenBrightness = on ? android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF
@@ -470,8 +508,8 @@ public class AfnonDream extends DreamService {
     /** Fades the group out, moves it to a random spot inside the safe area (96 inline, 56 block), fades it in. */
     private void drift(boolean animate) {
         lastDrift = System.currentTimeMillis();
-        float x = 96 + random.nextFloat() * (1920 - 2 * 96 - W);
-        float y = 56 + random.nextFloat() * (1080 - 2 * 56 - H);
+        float x = 96 + random.nextFloat() * (1920 - 2 * 96 - groupW);
+        float y = 56 + random.nextFloat() * (1080 - 2 * 56 - groupH);
         if (!animate) {
             place(x, y);
             return;

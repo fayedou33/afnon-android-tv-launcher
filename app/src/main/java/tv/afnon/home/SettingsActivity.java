@@ -26,21 +26,18 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Afnon Settings (design/Settings.dc.html): sections down the start side, the section's rows beside them, and a
- * preview of today's Asr under the current choices. Every change is saved at once; the other screens rebuild
- * when they come back to the front.
+ * Afnon Settings over the photos: sections down the start side, the section's rows beside them. Only what is needed day to
+ * day; prayer times have no settings here, they follow the Muslim World League's method for the TV's city by themselves.
+ * Every change is saved at once; the other screens rebuild when they come back to the front.
  *
  * <p>Keys: the arrows only ever move. Up/Down go through the sections or the rows, toward the end side (or OK)
  * goes into the rows, toward the start side goes back to the sections. OK is the only key that changes anything:
- * it opens a list, flips a switch, or starts editing a choice or a stepper. While editing, ◀▶ move the choice,
- * OK saves it and Back cancels. Back on a row returns to the sections, Back again goes Home. Network settings
- * opens the TV's own screen; Device has the TV's settings and Afnon updates (Updates), the only row that goes
- * online. Every save shows ✓ Saved at the end of the hint line for a moment.
+ * it opens a list, flips a switch, or starts editing a choice. While editing, ◀▶ move the choice, OK saves it and Back
+ * cancels. Back on a row returns to the sections, Back again goes Home.
  */
 public class SettingsActivity extends Screen {
 
-    private static final int PRAYER = 0, ADJUST = 1, REMINDERS = 2, RADIO = 3, DISPLAY = 4, NETWORK = 5, DEVICE = 6,
-        NEWS = 7, SECTIONS = 8;
+    private static final int DISPLAY = 0, REMINDERS = 1, RADIO = 2, NETWORK = 3, DEVICE = 4, SECTIONS = 5;
     private static final int VALUE = 0, SEG = 1, STEP = 2, TOGGLE = 3;
     private static final float ROWS_TOP = 112, ROW_H = 88, ROW_GAP = 10;
     private static final float NAV_TOP = 152, NAV_H = 76, NAV_GAP = 10;
@@ -92,21 +89,19 @@ public class SettingsActivity extends Screen {
         void open() {}
     }
 
-    private int section = PRAYER;
+    private int section = DISPLAY;
     private boolean onNav = true;
     private int rowIndex;
     private final FocusTile[] nav = new FocusTile[SECTIONS];
     private final TextView[] navLabel = new TextView[SECTIONS];
     private final List<Row> rows = new ArrayList<>();
-    private TextView sectionLabel, previewValue;
+    private TextView sectionLabel;
     private LinearLayout hints;
     private TextView saved;
     private final Runnable hideSaved = () -> saved.animate().alpha(0).setDuration(Tokens.MOTION_OVERLAY_FADE_MS);
     /** The SEG or STEP row being edited (null: none) and its unsaved choice or amount. */
     private Row editing;
     private int draft;
-    /** What's new: its page, in the rows' place while that section is open. */
-    private ScrollView newsPage;
     /** The voice being previewed in the adhan list. */
     private android.media.MediaPlayer previewPlayer;
     private PrayerDay day;
@@ -118,22 +113,13 @@ public class SettingsActivity extends Screen {
         stopPreview();
         editing = null;
         newRoot();
-        root.setBackgroundColor(Tokens.LAPIS_900);
         readClockFormat();
-
-        View side = new View(this);
-        side.setBackgroundColor(Tokens.LAPIS_950);
-        place(side, 0, 0, Tokens.LAYOUT_SETTINGS_SIDEBAR_WIDTH, 1080);
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        Icon mihrab = new Icon(this, Icon.MIHRAB, 1.3f);
-        mihrab.setColor(Tokens.GOLD_400);
-        head.addView(mihrab, new LinearLayout.LayoutParams(Ui.ipx(36), Ui.ipx(46)));
-        TextView title = text(displayBold, 52, Tokens.PLASTER_100);
+        TextView title = text(displayBold, 52, 0xFFFFFFFF);
         title.setText(t.settings());
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
-        tlp.setMarginStart(Ui.ipx(16));
         head.addView(title, tlp);
         lineHeight(title, 1.1f);
         head.setClipChildren(false);
@@ -141,21 +127,7 @@ public class SettingsActivity extends Screen {
 
         for (int i = 0; i < SECTIONS; i++) nav[i] = navItem(i);
 
-        LinearLayout preview = new LinearLayout(this);
-        preview.setOrientation(LinearLayout.VERTICAL);
-        preview.setPadding(Ui.ipx(24), Ui.ipx(20), Ui.ipx(24), Ui.ipx(20));
-        preview.setBackground(round(Tokens.LAPIS_800, 16));
-        TextView pl = text(ui400, 20, Tokens.MIST_400);
-        pl.setText(t.preview());
-        previewValue = text(display, Tokens.FONT_SIZE_DISPLAY_XS, Tokens.GOLD_400);
-        preview.addView(pl);
-        preview.addView(previewValue);
-        lineHeight(previewValue, 1.2f);
-        ((LinearLayout.LayoutParams) previewValue.getLayoutParams()).topMargin += Ui.ipx(6);
-        preview.setClipToPadding(false);   // the tail of a time's م
-        place(preview, 96, 1080 - 56 - 124, 424, 124);
-
-        sectionLabel = caps(text(ui400, 22, Tokens.MIST_400));
+        sectionLabel = caps(text(ui400, 22, 0xD9FFFFFF));
         sectionLabel.setAllCaps(!t.ar);
         place(sectionLabel, 640, 56, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
@@ -164,7 +136,7 @@ public class SettingsActivity extends Screen {
         place(hints, 640, 976, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         // ✓ Saved: on the hint line, at the rows' end edge, so the hints never shift when it comes and goes.
-        saved = text(ui500, 22, Tokens.GOLD_400);
+        saved = text(ui500, 22, 0xFFFFFFFF);
         saved.setText(t.saved());
         saved.setAlpha(0);
         placeEnd(saved, 1920 - 640 - Tokens.LAYOUT_SETTINGS_ROW_WIDTH, 976,
@@ -185,13 +157,10 @@ public class SettingsActivity extends Screen {
 
     private String sectionName(int i) {
         switch (i) {
-            case PRAYER: return t.sectionPrayer();
-            case ADJUST: return t.sectionAdjust();
             case REMINDERS: return t.sectionReminders();
             case RADIO: return t.sectionRadio();
             case DISPLAY: return t.sectionDisplay();
             case NETWORK: return t.sectionNetwork(ssid());
-            case NEWS: return t.sectionNews();
             default: return t.sectionDevice();
         }
     }
@@ -199,7 +168,7 @@ public class SettingsActivity extends Screen {
     private FocusTile navItem(int i) {
         FocusTile b = new FocusTile(this, 14);
         b.setFocusScale(1.04f);
-        TextView v = text(ui400, 26, Tokens.MIST_400);
+        TextView v = text(ui400, 26, 0xD9FFFFFF);
         v.setText(sectionName(i));
         v.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         v.setPadding(Ui.ipx(24), 0, Ui.ipx(24), 0);
@@ -211,12 +180,12 @@ public class SettingsActivity extends Screen {
         return b;
     }
 
-    /** The open section keeps a gold inset ring when focus is in its rows; focused, it is the gold tile. */
+    /** The open section stays lighter when focus is in its rows; focused, it is white. */
     private void styleNav(int i) {
         boolean focused = nav[i] != null && nav[i].isFocused();
         boolean open = i == section;
-        if (nav[i] != null) nav[i].setRest(open ? Tokens.LAPIS_800 : 0, Tokens.GOLD_400, open ? 2 : 0);
-        navLabel[i].setTextColor(focused ? Tokens.FOCUS_TEXT : (open ? Tokens.PLASTER_100 : Tokens.MIST_400));
+        if (nav[i] != null) nav[i].setRest(open ? Ui.GLASS_CHOSEN : 0, 0, 0);
+        navLabel[i].setTextColor(focused ? Ui.ON_FOCUS : (open ? 0xFFFFFFFF : 0xD9FFFFFF));
     }
 
     private void showSection() {
@@ -227,114 +196,12 @@ public class SettingsActivity extends Screen {
         for (int i = 0; i < SECTIONS; i++) styleNav(i);
         rows.addAll(rowsFor(section));
         for (int i = 0; i < rows.size(); i++) addRow(rows.get(i), i);
-        if (newsPage != null) root.removeView(newsPage);
-        newsPage = section == NEWS ? newsPage() : null;
         refresh();
-    }
-
-    /**
-     * What's new: the latest releases, newest first, each its version and a few short lines (Text.news), in Arabic
-     * or English. Read-only, built only while its section is open. OK or toward the end goes into it; ▲▼ scroll
-     * it, toward the start or Back returns to the sections.
-     */
-    private ScrollView newsPage() {
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        for (String[] group : t.news()) {
-            TextView head = text(ui500, 26, Tokens.GOLD_400);
-            head.setText(t.newsVersion(group[0]));
-            LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
-            if (list.getChildCount() > 0) hlp.topMargin = Ui.ipx(28);
-            list.addView(head, hlp);
-            for (int i = 1; i < group.length; i++) {
-                TextView line = text(ui400, 24, Tokens.PLASTER_100);
-                line.setText("•  " + t.d(t.us(group[i])));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                lp.topMargin = Ui.ipx(10);
-                list.addView(line, lp);
-            }
-        }
-        ScrollView page = new ScrollView(this);
-        page.setVerticalScrollBarEnabled(false);
-        page.setVerticalFadingEdgeEnabled(false);
-        page.setFocusable(true);
-        page.setPadding(Ui.ipx(36), Ui.ipx(28), Ui.ipx(36), Ui.ipx(28));
-        page.addView(list);
-        GradientDrawable bg = round(Tokens.LAPIS_800, Tokens.RADIUS_ROW);
-        page.setBackground(bg);
-        // In the page: a soft gold outline, while the open section keeps its own ring.
-        page.setOnFocusChangeListener((v, has) -> bg.setStroke(has ? Ui.ipx(2) : 0, Tokens.GOLD_400_60));
-        float top = ROWS_TOP + FocusTile.REACH;
-        place(page, 640, top, Tokens.LAYOUT_SETTINGS_ROW_WIDTH, 976 - 24 - top);
-        return page;
-    }
-
-    private void focusNews() {
-        onNav = false;
-        newsPage.requestFocus();
-        List<String> h = new ArrayList<>();
-        h.add(t.hintMove());
-        h.add(t.hintBackMenu());
-        setHints(hints, h);
-        styleNav(section);
     }
 
     private List<Row> rowsFor(int s) {
         Context c = this;
         switch (s) {
-            case NEWS: return Collections.emptyList();
-            case ADJUST: {
-                List<Row> list = new ArrayList<>();
-                for (int i = 0; i < 6; i++) list.add(adjustRow(i));
-                return list;
-            }
-            case PRAYER: return Arrays.asList(
-                new Row(VALUE) {
-                    String label() { return t.location(); }
-                    String help() { Prefs.City city = Prefs.city(c); return t.locationHelp(city.lat, city.lng); }
-                    String value() { Prefs.City city = Prefs.city(c); return t.place(t.cityOf(city), t.countryOf(city)); }
-                    void open() {
-                        // The next list opens once this chooser has closed (closeChooser runs after the pick).
-                        openChooser(t.region(), t.regions(), Prefs.region(Prefs.city(c)),
-                            i -> root.post(() -> openCountries(i, this::open)));
-                    }
-                },
-                new Row(VALUE) {
-                    String label() { return t.method(); }
-                    String help() { return t.methodAngles(Prefs.method(c)); }
-                    String value() { return t.methodName(Prefs.method(c)); }
-                    void open() {
-                        String[] names = new String[Prefs.METHODS.length];
-                        int sel = 0;
-                        for (int i = 0; i < names.length; i++) {
-                            names[i] = t.methodName(Prefs.METHODS[i]);
-                            if (Prefs.METHODS[i] == Prefs.method(c)) sel = i;
-                        }
-                        openChooser(t.method(), names, sel, i -> { Prefs.setMethod(c, Prefs.METHODS[i]); showSaved(); });
-                    }
-                },
-                new Row(SEG) {
-                    String label() { return t.asrSchool(); }
-                    String help() { return t.asrSchoolHelp(); }
-                    String[] segs() { return t.asrSchools(); }
-                    int selected() { return Prefs.madhab(c) == Madhab.HANAFI ? 1 : 0; }
-                    void select(int i) { Prefs.setMadhab(c, i == 1 ? Madhab.HANAFI : Madhab.SHAFI); }
-                },
-                new Row(STEP) {
-                    String label() { return t.hijriAdjust(); }
-                    String help() { return t.hijriToday(hijri(day)); }
-                    int amount() { return Prefs.hijriOffset(c); }
-                    void setAmount(int n) { Prefs.setHijriOffset(c, n); }
-                    int lowest() { return -2; }
-                    int highest() { return 2; }
-                    String valueOf(int n) { return t.days(n); }
-                },
-                new Row(VALUE) {
-                    String label() { return t.roomRow(); }
-                    String help() { return t.roomHelp(); }
-                    String value() { int f = facing(); return f < 0 ? t.notSet() : t.bearingLabel(f); }
-                    void open() { startSafely(new Intent(c, PrayerDayActivity.class).putExtra("room", true)); }
-                });
             case REMINDERS: return Arrays.asList(
                 new Row(VALUE) {
                     // Six choices are too many for a segmented control: a list, like the adhan voices.
@@ -364,24 +231,6 @@ public class SettingsActivity extends Screen {
                     boolean on() { return Prefs.adhan(c); }
                     void set(boolean on) { Prefs.setAdhan(c, on); }
                 },
-                new Row(TOGGLE) {
-                    String label() { return t.announceRow(); }
-                    String help() { return t.announceHelp(); }
-                    boolean on() { return Prefs.announce(c); }
-                    void set(boolean on) { Prefs.setAnnounce(c, on); }
-                },
-                new Row(SEG) {
-                    final int[] minutes = {0, 1, 5, 10};
-                    String label() { return t.callCloseRow(); }
-                    String help() { return t.callCloseHelp(); }
-                    String[] segs() { return digits(t.callCloseChoices()); }
-                    int selected() {
-                        int m = Prefs.callCloseMinutes(c);
-                        for (int i = 0; i < minutes.length; i++) if (minutes[i] == m) return i;
-                        return minutes.length - 1;
-                    }
-                    void select(int i) { Prefs.setCallCloseMinutes(c, minutes[i]); }
-                },
                 voiceRow(false),
                 voiceRow(true));
             case RADIO: return Arrays.asList(
@@ -404,64 +253,19 @@ public class SettingsActivity extends Screen {
                     String[] segs() { return t.afterAdhanChoices(); }
                     int selected() { return Prefs.radioResume(c) ? 0 : 1; }
                     void select(int i) { Prefs.setRadioResume(c, i == 0); }
-                },
-                new Row(SEG) {
-                    final int[] minutes = {0, 15, -1};
-                    String label() { return t.radioDarkRow(); }
-                    String help() { return t.radioDarkHelp(); }
-                    String[] segs() { return digits(t.radioDarkChoices()); }
-                    int selected() {
-                        int m = Prefs.radioScreenOff(c);
-                        for (int i = 0; i < minutes.length; i++) if (minutes[i] == m) return i;
-                        return 0;
-                    }
-                    void select(int i) { Prefs.setRadioScreenOff(c, minutes[i]); }
                 });
             case DISPLAY: {
                 List<Row> list = new ArrayList<>(Arrays.asList(
-                new Row(SEG) {
-                    final String[] values = {"system", "ar", "en", "id"};
-                    String label() { return t.language(); }
-                    String help() { return t.languageHelp(); }
-                    String[] segs() { return t.languages(); }
-                    int selected() { return Math.max(0, Arrays.asList(values).indexOf(prefs().getString("locale", "system"))); }
-                    void select(int i) { prefs().edit().putString("locale", values[i]).apply(); relaunch(); }
-                },
-                new Row(SEG) {
-                    String label() { return t.digits(); }
-                    String[] segs() { return new String[] {"0123", "٠١٢٣"}; }
-                    int selected() { return t.eastern ? 1 : 0; }
-                    void select(int i) { prefs().edit().putString("digits", i == 1 ? "eastern" : "western").apply(); relaunch(); }
-                },
-                new Row(SEG) {
-                    final String[] values = {"system", "12", "24"};
-                    String label() { return t.clockRow(); }
-                    String help() { return t.clockHelp(); }
-                    String[] segs() { return digits(t.clocks()); }
-                    int selected() { return Math.max(0, Arrays.asList(values).indexOf(Prefs.clock(c))); }
-                    void select(int i) { prefs().edit().putString("clock", values[i]).apply(); readClockFormat(); }
-                },
                 new Row(VALUE) {
-                    String label() { return t.themeRow(); }
-                    String help() { return t.themeHelp(); }
-                    String value() { return t.themes()[Prefs.theme(c)]; }
-                    // Every colour changes, as for night mode: rebuild this screen where it is, in the new scheme.
-                    void open() {
-                        // Each scheme's sample: its ground, with its raised colour in the middle.
-                        int[][] samples = new int[Tokens.THEMES.length][];
-                        for (int i = 0; i < samples.length; i++) {
-                            samples[i] = new int[] {Tokens.Schemes.LAPIS_900[i], Tokens.Schemes.LAPIS_700[i]};
-                        }
-                        openChooser(t.themeRow(), t.themes(), samples, Prefs.theme(c),
-                            i -> { Prefs.setTheme(c, i); relaunch(); }, null);
-                    }
+                    String label() { return t.photos(); }
+                    String help() { return t.photosCount(Photos.own(c).size()); }
+                    void open() { startSafely(new Intent(c, PhotosActivity.class)); }
                 },
                 new Row(TOGGLE) {
-                    String label() { return t.nightRow(); }
-                    String help() { return t.nightHelp(); }
-                    boolean on() { return Prefs.night(c); }
-                    // Every colour changes: rebuild this screen where it is, in the new palette.
-                    void set(boolean on) { Prefs.setNight(c, on); relaunch(); }
+                    String label() { return t.photosWebRow(); }
+                    String help() { return t.photosWebHelp(); }
+                    boolean on() { return Photos.web(c); }
+                    void set(boolean on) { Photos.setWeb(c, on); }
                 },
                 new Row(VALUE) {
                     String label() { return t.saverRow(); }
@@ -469,6 +273,7 @@ public class SettingsActivity extends Screen {
                         int saver = Prefs.saver(c);
                         if (saver == Prefs.SAVER_PRAYER) return t.saverPrayerHelp();
                         if (saver == Prefs.SAVER_DAY) return t.saverDayHelp();
+                        if (saver == Prefs.SAVER_PHOTOS) return t.saverPhotosHelp();
                         int[] v = Prefs.saverVerse(c, saver);
                         return t.saverVerseHelp(v[0], v[1]);
                     }
@@ -484,7 +289,7 @@ public class SettingsActivity extends Screen {
                         });
                     }
                 }));
-                if (Prefs.saver(c) != Prefs.SAVER_PRAYER) list.add(new Row(TOGGLE) {
+                if (Prefs.saver(c) != Prefs.SAVER_PRAYER && Prefs.saver(c) != Prefs.SAVER_PHOTOS) list.add(new Row(TOGGLE) {
                     String label() { return t.saverTimeRow(); }
                     String help() { return t.saverTimeHelp(); }
                     boolean on() { return Prefs.saverTime(c); }
@@ -496,6 +301,14 @@ public class SettingsActivity extends Screen {
                     boolean on() { return Prefs.favIconsOnly(c); }
                     // Home rebuilds with the new tiles when it comes back (Prefs.key).
                     void set(boolean on) { Prefs.setFavIconsOnly(c, on); }
+                });
+                list.add(new Row(SEG) {
+                    final String[] values = {"system", "ar", "en", "id", "fr"};
+                    String label() { return t.language(); }
+                    String help() { return t.languageHelp(); }
+                    String[] segs() { return t.languages(); }
+                    int selected() { return Math.max(0, Arrays.asList(values).indexOf(prefs().getString("locale", "fr"))); }
+                    void select(int i) { prefs().edit().putString("locale", values[i]).apply(); relaunch(); }
                 });
                 return list;
             }
@@ -519,26 +332,6 @@ public class SettingsActivity extends Screen {
                     void open() { Updates.press(c); refresh(); }
                 });
         }
-    }
-
-    /**
-     * Adjust the times (as in meypod/al-azan): one of the six times, up to 30 minutes earlier or later, with what it
-     * is today under its name. Home, Prayer day, the reminders and the adhan all use it.
-     */
-    private Row adjustRow(int prayer) {
-        return new Row(STEP) {
-            String label() { return t.prayerNames()[prayer]; }
-            String help() {
-                // After Isha, PrayerDay holds tomorrow's Fajr.
-                boolean tomorrow = prayer == PrayerDay.FAJR && day.times[prayer].after(day.times[PrayerDay.ISHA]);
-                return t.adjustTimeHelp(time(day.times[prayer], 1f).toString(), tomorrow);
-            }
-            int amount() { return Prefs.adjustments(SettingsActivity.this)[prayer]; }
-            void setAmount(int n) { Prefs.setAdjustment(SettingsActivity.this, prayer, n); }
-            int lowest() { return -30; }
-            int highest() { return 30; }
-            String valueOf(int n) { return t.minutesSigned(n); }
-        };
     }
 
     /** The adhan recording for every prayer but Fajr, or for Fajr: a list that plays each voice as focus moves to it. */
@@ -606,7 +399,7 @@ public class SettingsActivity extends Screen {
     private void addRow(Row r, int i) {
         r.tile = new FocusTile(this, 16);
         r.tile.setFocusScale(Tokens.FOCUS_SCALE_SETTINGS_ROW);
-        r.tile.setRest(Tokens.LAPIS_800, 0, 0);
+        r.tile.setRest(Ui.GLASS, 0, 0);
         LinearLayout line = new LinearLayout(this);
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.setPadding(Ui.ipx(28), 0, Ui.ipx(28), 0);
@@ -615,8 +408,8 @@ public class SettingsActivity extends Screen {
         // The lines' tails reach just past this box, and the row's.
         words.setClipChildren(false);
         line.setClipChildren(false);
-        r.label = text(ui500, 26, Tokens.PLASTER_100);
-        r.help = text(ui400, 20, Tokens.PLASTER_100);
+        r.label = text(ui500, 26, 0xFFFFFFFF);
+        r.help = text(ui400, 20, 0xFFFFFFFF);
         r.help.setSingleLine(true);
         words.addView(r.label);
         words.addView(r.help);
@@ -633,16 +426,15 @@ public class SettingsActivity extends Screen {
         placeTile(r.tile, 640, ROWS_TOP + i * (ROW_H + ROW_GAP), Tokens.LAYOUT_SETTINGS_ROW_WIDTH, ROW_H);
     }
 
-    /** Every row and the preview, from the saved settings. */
+    /** Every row, from the saved settings. */
     private void refresh() {
         day = new PrayerDay(this, new Date());
         for (Row r : rows) render(r, r.tile.isFocused());
-        previewValue.setText(time(day.times[PrayerDay.ASR], 1f));
     }
 
     private void render(Row r, boolean focused) {
         if (day == null) return;
-        int ink = focused ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100;
+        int ink = focused ? Ui.ON_FOCUS : 0xFFFFFFFF;
         r.label.setText(r.label());
         r.label.setTextColor(ink);
         String help = r.help();
@@ -655,7 +447,7 @@ public class SettingsActivity extends Screen {
         if (edit) {
             // Editing: a ring in the focused row's ink (lapis on the gold row) around the control.
             GradientDrawable ring = round(0, 34);
-            ring.setStroke(Ui.ipx(3), Tokens.FOCUS_TEXT);
+            ring.setStroke(Ui.ipx(3), Ui.ON_FOCUS);
             r.control.setBackground(ring);
             int pad = Ui.ipx(6);
             r.control.setPadding(pad, pad, pad, pad);
@@ -679,18 +471,16 @@ public class SettingsActivity extends Screen {
                 LinearLayout track = new LinearLayout(this);
                 int pad = Ui.ipx(6);
                 track.setPadding(pad, pad, pad, pad);
-                track.setBackground(round(focused ? Tokens.SEG_TRACK_FOCUSED : Tokens.LAPIS_900, 30));
+                track.setBackground(round(focused ? 0x1F14202B : 0x26FFFFFF, 30));
                 String[] segs = r.segs();
                 for (int i = 0; i < segs.length; i++) {
                     boolean chosen = i == (edit ? draft : r.selected());
-                    TextView s = text(ui400, 22, chosen ? (focused ? Tokens.PLASTER_100 : Tokens.CURRENT_TEXT) : (focused ? Tokens.FOCUS_TEXT : Tokens.MIST_400));
+                    TextView s = text(ui400, 22, chosen ? (focused ? 0xFFFFFFFF : Ui.ON_FOCUS) : (focused ? Ui.ON_FOCUS : 0xD9FFFFFF));
                     s.setText(segs[i]);
                     s.setGravity(Gravity.CENTER);
                     s.setPadding(Ui.ipx(24), 0, Ui.ipx(24), 0);
                     if (chosen) {
-                        GradientDrawable bg = round(focused ? Tokens.LAPIS_900 : Tokens.CURRENT_FILL, 26);
-                        if (focused) bg.setStroke(Ui.ipx(3), Tokens.PLASTER_100);
-                        s.setBackground(bg);
+                        s.setBackground(round(focused ? Ui.ON_FOCUS : Ui.GLASS_FOCUS, 26));
                     }
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Ui.ipx(52));
                     if (i > 0) lp.setMarginStart(Ui.ipx(6));
@@ -718,11 +508,11 @@ public class SettingsActivity extends Screen {
     }
 
     private TextView stepButton(String sign) {
-        TextView b = text(ui400, 26, Tokens.PLASTER_100);
+        TextView b = text(ui400, 26, 0xFFFFFFFF);
         b.setText(sign);
         b.setGravity(Gravity.CENTER);
         b.setIncludeFontPadding(false);
-        b.setBackground(round(Tokens.LAPIS_700, 24));
+        b.setBackground(round(Ui.ON_FOCUS, 24));
         return b;
     }
 
@@ -825,15 +615,7 @@ public class SettingsActivity extends Screen {
         if (onNav) {
             if (vertical) navTo(section + up);
             else if (ok && section == NETWORK) startSafely(new Intent(Settings.ACTION_WIFI_SETTINGS));
-            else if ((ok || toEnd) && newsPage != null) focusNews();
             else if ((ok || toEnd) && !rows.isEmpty()) focusRow(0);
-            return true;
-        }
-
-        if (newsPage != null) {
-            // What's new: ▲▼ scroll it, toward the start returns to the sections (as Back does).
-            if (vertical) newsPage.smoothScrollBy(0, up * Ui.ipx(240));
-            else if (horizontal && !toEnd) focusNav();
             return true;
         }
 
@@ -880,53 +662,6 @@ public class SettingsActivity extends Screen {
     }
 
     // ---------------------------------------------------------------- list chooser
-
-    /** Location's second step: one region's countries, A to Z in the app's language ("ال" not counted). Back runs back. */
-    private void openCountries(int region, Runnable back) {
-        List<String> countries = new ArrayList<>();
-        for (String en : Prefs.REGIONS[region]) {
-            for (Prefs.City city : Prefs.CITIES) {
-                if (city.countryEn.equals(en)) { countries.add(t.countryOf(city)); break; }
-            }
-        }
-        java.text.Collator order = java.text.Collator.getInstance(t.locale());
-        Collections.sort(countries, (a, b) -> order.compare(a.replaceFirst("^ال", ""), b.replaceFirst("^ال", "")));
-        Prefs.City now = Prefs.city(this);
-        int sel = countries.indexOf(t.countryOf(now));
-        Runnable self = () -> openCountries(region, back);
-        openChooser(t.regions()[region], countries.toArray(new String[0]), sel,
-            i -> root.post(() -> openCities(countries.get(i), self)));
-        chooserBack = back;
-    }
-
-    /** Location's third step: one country's cities. A country with a single city takes it at once. Back runs back. */
-    private void openCities(String country, Runnable back) {
-        List<Integer> found = new ArrayList<>();
-        for (int i = 0; i < Prefs.CITIES.length; i++) {
-            Prefs.City city = Prefs.CITIES[i];
-            if (t.countryOf(city).equals(country)) found.add(i);
-        }
-        if (found.size() == 1) {
-            Prefs.setCity(this, found.get(0));
-            if (!respelled()) {
-                refresh();
-                focusRow(rowIndex);
-            }
-            showSaved();
-            return;
-        }
-        String[] names = new String[found.size()];
-        int current = Prefs.cityIndex(this);
-        // -1 when the saved city is in another country: nothing is marked, focus starts on the first city.
-        int sel = -1;
-        for (int k = 0; k < names.length; k++) {
-            Prefs.City city = Prefs.CITIES[found.get(k)];
-            names[k] = t.cityOf(city);
-            if (found.get(k) == current) sel = k;
-        }
-        openChooser(country, names, sel, k -> { Prefs.setCity(this, found.get(k)); showSaved(); });
-        chooserBack = back;
-    }
 
     /**
      * Screensaver's second step, for the verses in an order: carry on from the last verse shown (Back does too), or
@@ -1010,7 +745,7 @@ public class SettingsActivity extends Screen {
         }
     }
 
-    /** On: gold track, lapis knob at the end. Off: lapis-700 track, mist knob at the start. On a gold row the on track turns lapis so it still shows. */
+    /** On: a full track with the knob at the end. Off: a faint one, the knob at the start. Dark on the focused, white row. */
     private static final class Switch extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final boolean on, focused;
@@ -1024,13 +759,13 @@ public class SettingsActivity extends Screen {
         @Override
         protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight(), r = h / 2;
-            p.setColor(on ? (focused ? Tokens.LAPIS_900 : Tokens.GOLD_400) : Tokens.LAPIS_700);
+            p.setColor(on ? (focused ? Ui.ON_FOCUS : 0xFFFFFFFF) : focused ? 0x4014202B : 0x40FFFFFF);
             c.drawRoundRect(0, 0, w, h, r, r, p);
             float knob = h * 18 / 48, inset = h * 6 / 48;
             boolean atEnd = on;
             boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
             float cx = (atEnd != rtl) ? w - inset - knob : inset + knob;
-            p.setColor(on ? (focused ? Tokens.GOLD_400 : Tokens.LAPIS_900) : Tokens.MIST_400);
+            p.setColor(on ? (focused ? 0xFFFFFFFF : Ui.ON_FOCUS) : focused ? Ui.ON_FOCUS : 0xFFFFFFFF);
             c.drawCircle(cx, r, knob, p);
         }
     }

@@ -44,11 +44,11 @@ final class Apps {
         "com.google.android.youtube.tvmusic", "com.android.vending", "com.tcl.ui_mediaCenter",
         "com.alphainventor.filemanager", "com.sami.salaty_tv"};
     /**
-     * Never listed: this launcher, the previous one, the TV's own input/Live TV plumbing, and TCL's remote pairing
+     * Never listed (nor is this launcher itself): the previous launcher, the TV's own input/Live TV plumbing, and TCL's remote pairing
      * service, whose launcher entry is only a test screen ("TCL_BT_RCU_Service").
      */
     private static final Set<String> HIDDEN = new HashSet<>(Arrays.asList(
-        "tv.afnon.home", "com.gathin.tvhome", "com.tcl.suspension", "com.tcl.tv", "com.tcl.tcl_bt_rcu_service"));
+        "com.gathin.tvhome", "com.tcl.suspension", "com.tcl.tv", "com.tcl.tcl_bt_rcu_service"));
 
     private static final Map<String, String> AR_NAMES = new HashMap<>();
     private static final Map<String, String> EN_NAMES = new HashMap<>();
@@ -89,11 +89,11 @@ final class Apps {
         for (ResolveInfo r : pm.queryIntentActivities(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)) {
             String p = r.activityInfo.packageName;
-            if (!HIDDEN.contains(p)) found.add(p);
+            if (!HIDDEN.contains(p) && !p.equals(c.getPackageName())) found.add(p);
         }
         for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
             String p = r.activityInfo.packageName;
-            if (HIDDEN.contains(p) || found.contains(p)) continue;
+            if (HIDDEN.contains(p) || p.equals(c.getPackageName()) || found.contains(p)) continue;
             int flags = r.activityInfo.applicationInfo.flags;
             boolean stock = (flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
                 && (flags & android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0;

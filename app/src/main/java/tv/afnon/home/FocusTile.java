@@ -10,10 +10,9 @@ import android.widget.FrameLayout;
 /**
  * A focusable surface: app tiles, pill buttons and the arch's foot button.
  *
- * <p>The view is larger than the design rect by the focus ring's reach (6px gap + 4px ring) on every side, so the
- * ring is drawn inside its own bounds. Place it with {@link #REACH} subtracted from x and y and added twice to w
- * and h. Focused: focus.fill (gold-400; a dim amber at night), focus.ring-color ring, scale 1.06, all in 120ms
- * (tokens.json focus.*). Content on it takes focus.text.
+ * <p>The view is larger than the design rect by {@link #REACH} on every side, room for it to grow. Place it with
+ * REACH subtracted from x and y and added twice to w and h. At rest: see-through ({@link Ui#GLASS}). Focused: white, scaled up,
+ * its content in {@link Ui#ON_FOCUS}.
  */
 class FocusTile extends FrameLayout {
     static final float REACH = Tokens.FOCUS_RING_OFFSET + Tokens.FOCUS_RING_WIDTH;
@@ -25,14 +24,13 @@ class FocusTile extends FrameLayout {
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF();
-    private final RectF ringBox = new RectF();
     private final float radius;
     private int restFill;
     private int restBorder;
     private float restBorderWidth;
     private Look look;
+    private boolean bare;
     private float focusScale = Tokens.FOCUS_SCALE;
 
     FocusTile(Context c, float radiusDesignPx) {
@@ -45,10 +43,7 @@ class FocusTile extends FrameLayout {
         setClickable(true);
         setClipChildren(false);
         border.setStyle(Paint.Style.STROKE);
-        ring.setStyle(Paint.Style.STROKE);
-        ring.setColor(Tokens.FOCUS_RING_COLOR);
-        ring.setStrokeWidth(Ui.px(Tokens.FOCUS_RING_WIDTH));
-        setRest(Tokens.LAPIS_800, 0, 0);
+        setRest(Ui.GLASS, 0, 0);
     }
 
     /** Resting fill (0 for none) and border (width 0 for none). */
@@ -63,6 +58,12 @@ class FocusTile extends FrameLayout {
     /** The "All apps" tile: a dashed border instead of a fill. */
     FocusTile setDashed() {
         border.setPathEffect(new DashPathEffect(new float[] {Ui.px(8), Ui.px(6)}, 0));
+        return this;
+    }
+
+    /** Nothing drawn round the content, focused or not: it only grows (Home, straight on the picture). */
+    FocusTile setBare() {
+        bare = true;
         return this;
     }
 
@@ -89,10 +90,11 @@ class FocusTile extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas c) {
+        if (bare) return;
         float reach = Ui.px(REACH);
         box.set(reach, reach, getWidth() - reach, getHeight() - reach);
         boolean focused = isFocused();
-        int f = focused ? Tokens.FOCUS_FILL : restFill;
+        int f = focused ? Ui.GLASS_FOCUS : restFill;
         if (f != 0) {
             fill.setColor(f);
             c.drawRoundRect(box, radius, radius, fill);
@@ -104,12 +106,6 @@ class FocusTile extends FrameLayout {
             box.inset(h, h);
             c.drawRoundRect(box, radius - h, radius - h, border);
             box.inset(-h, -h);
-        }
-        if (focused) {
-            float w = Ui.px(Tokens.FOCUS_RING_WIDTH);
-            float out = Ui.px(Tokens.FOCUS_RING_OFFSET) + w / 2;
-            ringBox.set(box.left - out, box.top - out, box.right + out, box.bottom + out);
-            c.drawRoundRect(ringBox, radius + out, radius + out, ring);
         }
     }
 }

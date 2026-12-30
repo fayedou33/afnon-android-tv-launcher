@@ -15,7 +15,7 @@ class Text {
     /** American spelling in English (favorites, colors), when the city chosen in Location is in the United States. */
     final boolean us;
 
-    /** The language code: "ar", "en" or "id". */
+    /** The language code: "ar", "en", "id" or "fr". */
     final String lang;
 
     Text(boolean ar, boolean eastern) {
@@ -289,6 +289,22 @@ class Text {
         return v == Math.rint(v) ? String.valueOf((int) v) : String.valueOf(v);
     }
 
+    // The photos behind Home and the screensaver (Photos, PhotosActivity)
+    String photos() { return ar ? "صوري" : "My photos"; }
+    String photosTip() {
+        return ar ? "وجّه كاميرا هاتفك إلى هذا الرمز، ثم اختر صورك في الصفحة التي تُفتح لتصل إلى التلفاز."
+            : "Point your phone's camera at this code. A page opens: choose your photos and they arrive on the TV.";
+    }
+    String photosWifi() { return ar ? "يجب أن يكون الهاتف على شبكة الواي فاي نفسها." : "The phone must be on the same Wi-Fi as the TV."; }
+    String photosNoNetwork() { return ar ? "التلفاز غير متصل بالشبكة." : "The TV isn't connected to a network."; }
+    String photosCount(int n) {
+        if (n == 0) return ar ? "لا صور بعد: تظهر المناظر المرفقة." : "No photos yet: the sample landscapes show.";
+        return d(ar ? "عدد الصور على التلفاز: " + n : n + (n == 1 ? " photo on the TV" : " photos on the TV"));
+    }
+    String photosWebRow() { return ar ? "صور من الإنترنت" : "Photos from the internet"; }
+    String photosWebHelp() { return ar ? "يجلب التلفاز مناظر مجانية جديدة كل يوم" : "The TV fetches new free landscapes every day"; }
+    String saverPhotosHelp() { return ar ? "صورك مع الوقت والصلاة القادمة" : "Your photos, with the time and the next prayer"; }
+
     // Settings (design/Settings.dc.html)
     String sectionPrayer() { return ar ? "مواقيت الصلاة" : "Prayer times"; }
     String sectionAdjust() { return ar ? "تعديل المواقيت" : "Adjust the times"; }
@@ -504,7 +520,7 @@ class Text {
     String adhanHelp() { return ar ? "يُشغَّل عند دخول الوقت · يمكن إيقافه لكل صلاة" : "Plays when the time begins · can be muted per prayer"; }
     String language() { return ar ? "اللغة" : "Language"; }
     String languageHelp() { return ar ? "«التلفاز» يتبع لغة التلفاز" : "“TV” follows the TV's language"; }
-    String[] languages() { return new String[] {ar ? "التلفاز" : "TV", "العربية", "English", "Indonesia"}; }
+    String[] languages() { return new String[] {ar ? "التلفاز" : "TV", "العربية", "English", "Indonesia", "Français"}; }
     String digits() { return ar ? "الأرقام" : "Digits"; }
     String clockRow() { return ar ? "الساعة" : "Clock"; }
     String clockHelp() { return ar ? "«التلفاز» يتبع إعداد الوقت في التلفاز" : "“TV” follows the TV's time setting"; }
@@ -526,9 +542,9 @@ class Text {
     /** In Prefs.SAVER_* order. */
     String[] savers() {
         return ar ? new String[] {"الصلاة القادمة", "آيات القرآن بترتيب المصحف", "آيات القرآن بترتيب النزول",
-            "آية اليوم"}
+            "آية اليوم", "صوري"}
             : new String[] {"Next prayer", "Quran, first surah to last", "Quran, in order of revelation",
-                "Verse of the day"};
+                "Verse of the day", "My photos"};
     }
     String saverPrayerHelp() { return ar ? "الوقت والتاريخ والصلاة القادمة" : "The time, the date and the next prayer"; }
     /** Where the verses carry on from. */

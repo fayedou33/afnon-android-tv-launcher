@@ -49,27 +49,22 @@ public class NowActivity extends Screen {
         time = new Date(getIntent().getLongExtra("time", System.currentTimeMillis()));
         readClockFormat();
         newRoot();
-        root.setBackgroundColor(Tokens.SCRIM);
-
-        ArchView frame = new ArchView(this);
-        frame.setState(ArchView.APPROACHING);
-        place(frame, 600, 110, 720, 900);
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.setClipChildren(false);
 
-        TextView verse = text(sacred, 54, Tokens.GOLD_400);
+        TextView verse = text(sacred, 54, 0xFFFFFFFF);
         verse.setText("حَيَّ عَلَى الصَّلَاةِ");
         verse.setTextDirection(View.TEXT_DIRECTION_RTL);
-        TextView label = caps(text(ui400, 22, Tokens.MIST_400));
+        TextView label = caps(text(ui400, 22, 0xD9FFFFFF));
         label.setText(t.nowLabel());
         String[] names = t.prayerNames();
         if (prayer == PrayerDay.DHUHR && new PrayerDay(this, time).friday) names[PrayerDay.DHUHR] = t.jumuah();
-        TextView name = text(displayBold, 128, Tokens.PLASTER_100);
+        TextView name = text(displayBold, 128, 0xFFFFFFFF);
         name.setText(names[prayer]);
-        TextView when = text(numbers, 64, Tokens.GOLD_400);
+        TextView when = text(numbers, 64, 0xFFFFFFFF);
         when.setText(displayTime(time, 0.5f));
         when.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         for (TextView v : new TextView[] {verse, label, name, when}) {
@@ -81,7 +76,7 @@ public class NowActivity extends Screen {
         lineHeight(name, 1.1f);
         lineHeight(when, 1.2f);
 
-        playButton = pill(Tokens.GOLD_400, 2);
+        playButton = pill();
         playLabel = (TextView) playButton.getChildAt(0);
         playButton.setOnClickListener(v -> {
             if (player != null) stopAdhan();
@@ -90,7 +85,7 @@ public class NowActivity extends Screen {
             // its end closes the screen.
             if (Prefs.callCloseMinutes(this) == 0) scheduleClose();
         });
-        dismissButton = pill(0, 2);
+        dismissButton = pill();
         ((TextView) dismissButton.getChildAt(0)).setText(t.dismiss());
         dismissButton.setOnClickListener(v -> finish());
         float r = FocusTile.REACH;
@@ -101,7 +96,7 @@ public class NowActivity extends Screen {
         dlp.topMargin = Ui.ipx(18 - 2 * r);
         col.addView(dismissButton, dlp);
 
-        TextView hint = text(ui400, 22, Tokens.MIST_400);
+        TextView hint = text(ui400, 22, 0xD9FFFFFF);
         hint.setText(t.nowHint(Prefs.callCloseMinutes(this)));
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-2, -2);
         hlp.topMargin = Ui.ipx(20 - r);
@@ -144,18 +139,18 @@ public class NowActivity extends Screen {
         else if (player == null) tick.postDelayed(autoClose, Tokens.MOTION_CALL_SILENT_DISMISS_MS);
     }
 
-    /** A 420×76 pill: gold when focused; at rest a soft outline, which shows that Stop is a button before it is lit. */
-    private FocusTile pill(int restFill, float border) {
+    /** A 420×76 pill: white when focused, see-through at rest. */
+    private FocusTile pill() {
         FocusTile b = new FocusTile(this, 38);
-        b.setRest(restFill == 0 ? 0 : Tokens.LAPIS_800, Tokens.LINE_SOFT, border);
-        TextView v = text(ui500, 28, Tokens.PLASTER_100);
+        b.setRest(Ui.GLASS, 0, 0);
+        TextView v = text(ui500, 28, 0xFFFFFFFF);
         v.setGravity(Gravity.CENTER);
         b.addView(v, new FrameLayout.LayoutParams(-1, -1));
-        b.setLook(f -> v.setTextColor(f ? Tokens.FOCUS_TEXT : Tokens.PLASTER_100));
+        b.setLook(f -> v.setTextColor(f ? Ui.ON_FOCUS : 0xFFFFFFFF));
         return b;
     }
 
-    /** See-through over what was playing, by day or night: its dimmed ground is the scrim token. */
+    /** Its own theme by day or night. */
     @Override
     int nightTheme() {
         return 0;

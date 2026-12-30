@@ -66,6 +66,7 @@ abstract class Screen extends Activity {
         @Override
         public void run() {
             onTick();
+            if (photos != null) photos.tick();
             long now = System.currentTimeMillis();
             tick.postDelayed(this, 1000 - (now % 1000) + 5);
         }
@@ -133,8 +134,8 @@ abstract class Screen extends Activity {
     // ---------------------------------------------------------------- settings
 
     /**
-     * Language and digits. "locale" is "system" (default: Arabic when the TV's language is Arabic, Indonesian when
-     * it is Indonesian, else English), "ar", "en" or "id"; "digits" is empty (Eastern in Arabic, Western otherwise),
+     * Language and digits. "locale" is "fr" (the default), "ar", "en", "id" or "system" (the TV's language where
+     * Afnon has it, else English); "digits" is empty (Eastern in Arabic, Western otherwise),
      * "eastern" or "western". Set in Afnon Settings, or for testing:
      * `adb shell am start -n tv.afnon.home/.MainActivity --es locale ar|en|id|system`.
      *
@@ -172,18 +173,18 @@ abstract class Screen extends Activity {
     /** The saved language and digits, for screens and for the screensaver, which is not an Activity. */
     static Text loadText(Context c) {
         SharedPreferences p = c.getSharedPreferences("afnon", MODE_PRIVATE);
-        String locale = p.getString("locale", "system");
+        String locale = p.getString("locale", "fr");
         if ("system".equals(locale)) {
             // Android reports Indonesian as the legacy code "in"; newer builds may say "id".
             String tv = c.getResources().getConfiguration().getLocales().get(0).getLanguage();
-            locale = "ar".equals(tv) ? "ar" : "in".equals(tv) || "id".equals(tv) ? "id" : "en";
+            locale = "ar".equals(tv) ? "ar" : "in".equals(tv) || "id".equals(tv) ? "id" : "fr".equals(tv) ? "fr" : "en";
         }
         boolean ar = "ar".equals(locale);
         String digits = p.getString("digits", "");
         boolean eastern = digits.isEmpty() ? ar : "eastern".equals(digits);
         Prefs.City city = Prefs.city(c);
         // English is spelled the American way for a city in the US (Location), the British way elsewhere.
-        Text t = "id".equals(locale) ? new TextId(eastern)
+        Text t = "id".equals(locale) ? new TextId(eastern) : "fr".equals(locale) ? new TextFr(eastern)
             : new Text(ar, eastern, !ar && "United States".equals(city.countryEn));
         t.cityName = t.cityOf(city);
         return t;
@@ -207,7 +208,13 @@ abstract class Screen extends Activity {
 
     // ---------------------------------------------------------------- shared layout
 
-    /** Fonts for the current language, and an empty root laid out in its direction over the star lattice. */
+    /** The slideshow behind the screen, or null. */
+    PhotoView photos;
+
+    /** Darker photos, for a screen full of text; Home keeps them bright. */
+    boolean photoDim() { return true; }
+
+    /** Fonts for the current language, and an empty root laid out in its direction over the photos. */
     void newRoot() {
         ui400 = getResources().getFont(R.font.alexandria_regular);
         ui500 = getResources().getFont(R.font.alexandria_medium);
@@ -223,7 +230,8 @@ abstract class Screen extends Activity {
         chooserBack = null;
         root = new FrameLayout(this);
         root.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        root.setBackground(Ui.starLattice(this));
+        photos = new PhotoView(this, photoDim());
+        root.addView(photos, new FrameLayout.LayoutParams(-1, -1));
         root.setClipChildren(false);
     }
 
@@ -233,34 +241,36 @@ abstract class Screen extends Activity {
      */
     void buildArch(float infoTop, float subSize, float subGap, int sub2Color, float sub2Gap) {
         arch = new ArchView(this);
+        // Kept for its place only: nothing is framed over the photos.
+        arch.setVisibility(View.INVISIBLE);
         place(arch, Tokens.ARCH_X, Tokens.ARCH_Y, Tokens.ARCH_W, Tokens.ARCH_H);
 
-        TextView verse = text(sacred, 32, Tokens.GOLD_400);
+        TextView verse = text(sacred, 32, 0xFFFFFFFF);
         verse.setText("إِنَّ الصَّلَاةَ كَانَتْ\nعَلَى الْمُؤْمِنِينَ\nكِتَابًا مَّوْقُوتًا");
         verse.setGravity(Gravity.CENTER_HORIZONTAL);
         verse.setTextDirection(View.TEXT_DIRECTION_RTL);
         lineHeightPx(verse, Ui.ipx(32 * 1.55f));
         place(verse, 156, 238, 480, ViewGroup.LayoutParams.WRAP_CONTENT);
 
-        TextView ref = text(ui400, 20, Tokens.MIST_400);
+        TextView ref = text(ui400, 20, 0xD9FFFFFF);
         ref.setText(t.ref());
         ref.setGravity(Gravity.CENTER_HORIZONTAL);
         place(ref, 156, 410, 480, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         View rule = new View(this);
-        rule.setBackgroundColor(Tokens.GOLD_400);
+        rule.setBackgroundColor(0xFFFFFFFF);
         rule.setAlpha(0.6f);
         place(rule, 336, 460, 120, 2);
 
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
         info.setGravity(Gravity.CENTER_HORIZONTAL);
-        archLabel = caps(text(ui400, 22, Tokens.MIST_400));
-        archName = text(displayBold, 88, Tokens.GOLD_400);
-        archCount = text(numbers, 150, Tokens.PLASTER_100);
+        archLabel = caps(text(ui400, 22, 0xD9FFFFFF));
+        archName = text(displayBold, 88, 0xFFFFFFFF);
+        archCount = text(numbers, 150, 0xFFFFFFFF);
         archCount.setTextDirection(View.TEXT_DIRECTION_LTR);
         archCount.setFontFeatureSettings("tnum");
-        archSub = text(ui400, subSize, Tokens.MIST_400);
+        archSub = text(ui400, subSize, 0xD9FFFFFF);
         archSub2 = text(ui400, 24, sub2Color);
         for (TextView v : new TextView[] {archLabel, archName, archCount, archSub, archSub2}) {
             v.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -346,6 +356,12 @@ abstract class Screen extends Activity {
         return t.d(new SimpleDateFormat(t.us ? "MMMM d, yyyy" : "d MMMM yyyy", dateLocale(t)).format(now));
     }
 
+    /** "Mercredi 30 décembre", for Home and the photo screensaver. */
+    static String longDate(Text t, Date now) {
+        String d = new SimpleDateFormat(t.ar ? "EEEE، d MMMM" : t.us ? "EEEE, MMMM d" : "EEEE d MMMM", t.locale()).format(now);
+        return t.d(d.substring(0, 1).toUpperCase(t.locale()) + d.substring(1));
+    }
+
     /** "Saturday 10 Jumada al-Ula 1448 AH": the weekday turns at Maghrib with the Hijri date. */
     String hijri(PrayerDay day) {
         return t.d(weekday(t, day) + " " + day.hijriDay + " " + t.hijriMonths()[day.hijriMonth] + " " + day.hijriYear
@@ -400,7 +416,7 @@ abstract class Screen extends Activity {
     void setHints(LinearLayout hints, List<String> h) {
         hints.removeAllViews();
         for (int i = 0; i < h.size(); i++) {
-            TextView v = text(ui400, 22, Tokens.MIST_400);
+            TextView v = text(ui400, 22, 0xD9FFFFFF);
             v.setText(h.get(i));
             // "OK  فتح" starts with Latin letters: the key still comes first, on the right.
             v.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
@@ -620,22 +636,22 @@ abstract class Screen extends Activity {
     void openChooser(String title, String[] items, int[][] swatches, int selected, IntConsumer pick, IntConsumer onFocus) {
         boolean[] opened = {false};
         chooser = new FrameLayout(this);
-        chooser.setBackgroundColor(Tokens.SCRIM_MENU);
+        chooser.setBackgroundColor(0x66000000);
         chooser.setClickable(true);
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.ipx(48), Ui.ipx(40), Ui.ipx(48), Ui.ipx(32));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Tokens.LAPIS_800);
+        bg.setColor(Ui.GLASS_CARD);
         bg.setCornerRadius(Ui.px(24));
-        bg.setStroke(Ui.ipx(2), Tokens.GOLD_400_60);
+        bg.setStroke(Ui.ipx(2), 0x40FFFFFF);
         card.setBackground(bg);
         card.setClipChildren(true);
         // The marks over an Arabic title (the hamza of «أذان», the shadda of «القرّاء») reach into the card's padding.
         card.setClipToPadding(false);
 
-        TextView head = text(displayBold, Tokens.FONT_SIZE_DISPLAY_S, Tokens.GOLD_400);
+        TextView head = text(displayBold, Tokens.FONT_SIZE_DISPLAY_S, 0xFFFFFFFF);
         head.setText(title);
         card.addView(head);
         lineHeight(head, 1.2f);
@@ -660,8 +676,8 @@ abstract class Screen extends Activity {
             boolean chosen = i == selected;
             FocusTile item = new FocusTile(this, 14);
             item.setFocusScale(1f);   // the list scrolls, so a grown tile would be clipped at its edges
-            item.setRest(chosen ? Tokens.LAPIS_700 : 0, 0, 0);
-            TextView v = text(chosen ? ui500 : ui400, 26, Tokens.PLASTER_100);
+            item.setRest(chosen ? Ui.GLASS_CHOSEN : 0, 0, 0);
+            TextView v = text(chosen ? ui500 : ui400, 26, 0xFFFFFFFF);
             v.setText(items[i]);
             v.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             v.setPadding(Ui.ipx(24), 0, Ui.ipx(24), 0);
@@ -677,7 +693,7 @@ abstract class Screen extends Activity {
                 v.setPaddingRelative(Ui.ipx(24 + size + 20), 0, Ui.ipx(24), 0);
             }
             item.setLook(f -> {
-                v.setTextColor(f ? Tokens.FOCUS_TEXT : (chosen ? Tokens.GOLD_400 : Tokens.PLASTER_100));
+                v.setTextColor(f ? Ui.ON_FOCUS : (chosen ? 0xFFFFFFFF : 0xFFFFFFFF));
                 if (f && onFocus != null && opened[0]) onFocus.accept(index);
             });
             item.setOnClickListener(x -> {
@@ -720,7 +736,7 @@ abstract class Screen extends Activity {
         GradientDrawable outer = new GradientDrawable();
         outer.setShape(GradientDrawable.OVAL);
         outer.setColor(colours[0]);
-        outer.setStroke(Ui.ipx(2), Tokens.GOLD_400);
+        outer.setStroke(Ui.ipx(2), 0xFFFFFFFF);
         if (colours.length < 2) return outer;
         GradientDrawable inner = new GradientDrawable();
         inner.setShape(GradientDrawable.OVAL);

@@ -15,10 +15,14 @@ real TV over ADB, never just in the build.
 
 ## Hard rules
 
-- Plain Java + Android Views. One dependency (adhan-java). No AndroidX, Kotlin or Compose.
+- Plain Java + Android Views. Two dependencies (adhan-java, ZXing core for the QR code). No AndroidX, Kotlin or Compose.
 - No blur, video or shadows; animate transform/opacity only. No new timers or background services: prayer checks
   share one 15 s timer in the accessibility service.
-- No network access except the chosen radio station's stream (hosts listed in `Radio.STATIONS` and the README's
+- This fork (Afnon Photos, id `tv.afnon.photos`, French by default, Keur Massar) puts photos behind every screen: `PhotoView` over
+  `Photos` (own pictures, then landscapes from picsum.photos once a day), sent from a phone through `PhotoServer` while
+  `PhotosActivity` is open. Surfaces are see-through (`Ui.GLASS*`), Home has no frames, Settings has no prayer-time section.
+- French is `TextFr.java`; a new string goes there too.
+- No network access except those landscapes, the chosen radio station's stream (hosts listed in `Radio.STATIONS` and the README's
   Privacy section) and Settings → Device → Afnon updates (`Updates`), which contacts GitHub only when OK is pressed
   on it, never on its own. No analytics, ads or feeds.
 - Colours/sizes/timings from `afnon-mihrab/tokens.json` (generated into `Tokens.java`, `colors.xml` and the site's
