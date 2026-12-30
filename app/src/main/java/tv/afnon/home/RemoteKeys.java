@@ -60,6 +60,7 @@ public class RemoteKeys extends AccessibilityService {
         super.onServiceConnected();
         Prefs.of(this).edit().putBoolean(PREF_ON, true).apply();
         running = this;
+        StockHome.onServiceStart(this);
         applyKeys();
         // The radio may have left the TV's sleep timer off (a crash, a reboot mid-listen): put it back.
         Radio.restoreSleep(this);

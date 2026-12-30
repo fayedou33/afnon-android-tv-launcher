@@ -13,12 +13,14 @@ All notable changes to Afnon. Versions match `versionName` in `app/build.gradle`
 - Beside the favourites, every app in a column that turns; the further from the chosen one, the more they melt into the
   picture.
 - The Wi-Fi at the top of Home opens the network settings, and the next prayer is in gold.
-- Your own videos, sent from the phone like photos: silent, over and over, every other time.
-- Home opens by itself after an update.
 - A soft tap as the remote moves and on OK (Settings → Image and display).
 - On a TV that keeps its own home screen, this Home opens over it (Settings → Device turns that off).
 - Setup removes the original Afnon once this one runs. Updates come from this fork.
 - Settings keeps the essentials, see-through over the photos.
+
+### Fixed
+- Google TV with its own launcher already off: Home led to the setup app's black RecoveryActivity. Setup now turns that
+  app off too, this Home opens over it, and it opens by itself after an update or a restart of the TV.
 
 ## [0.12] - 2026-12-25
 

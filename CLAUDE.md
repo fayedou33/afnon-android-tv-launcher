@@ -16,7 +16,7 @@ real TV over ADB, never just in the build.
 ## Hard rules
 
 - Plain Java + Android Views. Two dependencies (adhan-java, ZXing core for the QR code). No AndroidX, Kotlin or Compose.
-- No blur or shadows; the only video is the user's own behind a screen (`PhotoView`), let go as soon as an app is in front. Animate transform/opacity only. No new timers or background services: prayer checks
+- No blur or shadows; no video behind a screen. Animate transform/opacity only. No new timers or background services: prayer checks
   share one 15 s timer in the accessibility service.
 - This fork (Afnon Photos, id `tv.afnon.photos`, French by default, Keur Massar) puts photos behind every screen: `PhotoView` over
   `Photos` (own pictures, then landscapes from picsum.photos once a day), sent from a phone through `PhotoServer` while

@@ -51,6 +51,11 @@ final class PhotoServer implements Closeable {
             while (!s.isClosed()) {
                 try {
                     Socket k = s.accept();
+                    // Taken in as the screen closed: not answered.
+                    if (s.isClosed()) {
+                        k.close();
+                        return;
+                    }
                     new Thread(() -> serve(k), "photo-page").start();
                 } catch (IOException e) {
                     // Closed: the loop ends.
