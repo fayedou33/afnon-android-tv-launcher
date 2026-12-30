@@ -940,6 +940,7 @@ public class MainActivity extends Screen {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN || e.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER) Sounds.pressed(this);
         int k = e.getKeyCode();
         // The first key only brings the apps back: nothing opens unseen.
         if (idle && e.getAction() == KeyEvent.ACTION_DOWN) wakeKey = k;

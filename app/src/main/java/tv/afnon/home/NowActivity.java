@@ -221,6 +221,7 @@ public class NowActivity extends Screen {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN || e.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER) Sounds.pressed(this);
         if (stray(e)) return true;
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_BACK) {

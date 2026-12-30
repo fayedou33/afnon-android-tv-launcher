@@ -249,6 +249,8 @@ final class TextId extends Text {
     @Override String photosWebHelp() { return "TV mengambil pemandangan gratis baru setiap hari"; }
     @Override String overHomeRow() { return "Selalu buka Afnon Photos"; }
     @Override String overHomeHelp() { return "Menggantikan beranda bawaan TV"; }
+    @Override String soundsRow() { return "Suara remote"; }
+    @Override String soundsHelp() { return "Bunyi pelan saat berpindah dan menekan OK"; }
     @Override String photosMoveRow() { return "Foto bergerak"; }
     @Override String photosMoveHelp() { return "Gerakan pelan seperti kamera · matikan jika TV melambat"; }
     @Override String saverPhotosHelp() { return "Foto Anda, dengan waktu dan salat berikutnya"; }

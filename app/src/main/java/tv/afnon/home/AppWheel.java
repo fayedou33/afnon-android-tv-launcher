@@ -49,6 +49,7 @@ final class AppWheel extends FrameLayout {
         read = new boolean[apps.size()];
         for (int i = 0; i < apps.size(); i++) items.add(null);
         setFocusable(true);
+        setSoundEffectsEnabled(false);
         setClipChildren(false);
         setOnClickListener(v -> { if (!this.apps.isEmpty()) Apps.launch(getContext(), this.apps.get(chosen)); });
         lay();
@@ -63,6 +64,7 @@ final class AppWheel extends FrameLayout {
         int to = chosen + by;
         if (to < 0 || to >= apps.size()) return false;
         chosen = to;
+        Sounds.move(getContext());
         if (turning != null) turning.cancel();
         turning = ValueAnimator.ofFloat(at, to);
         turning.setDuration(TURN_MS);
@@ -77,8 +79,15 @@ final class AppWheel extends FrameLayout {
     }
 
     @Override
+    public boolean performClick() {
+        Sounds.ok(getContext());
+        return super.performClick();
+    }
+
+    @Override
     protected void onFocusChanged(boolean gained, int direction, android.graphics.Rect previous) {
         super.onFocusChanged(gained, direction, previous);
+        if (gained) Sounds.move(getContext());
         if (!apps.isEmpty()) setContentDescription(name.apply(chosen));
         lay();
     }

@@ -443,6 +443,7 @@ public class PrayerDayActivity extends Screen {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN || e.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER) Sounds.pressed(this);
         int k = e.getKeyCode();
         if (picker != null) return pickerKey(e);
         if (chooser != null) return chooserKey(e);

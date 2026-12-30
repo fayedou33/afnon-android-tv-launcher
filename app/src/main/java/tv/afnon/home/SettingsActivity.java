@@ -302,6 +302,12 @@ public class SettingsActivity extends Screen {
                     void set(boolean on) { Prefs.setSaverTime(c, on); }
                 });
                 list.add(new Row(TOGGLE) {
+                    String label() { return t.soundsRow(); }
+                    String help() { return t.soundsHelp(); }
+                    boolean on() { return Sounds.on(c); }
+                    void set(boolean on) { Sounds.set(c, on); }
+                });
+                list.add(new Row(TOGGLE) {
                     String label() { return t.favIconsRow(); }
                     String help() { return t.favIconsHelp(); }
                     boolean on() { return Prefs.favIconsOnly(c); }
@@ -604,6 +610,7 @@ public class SettingsActivity extends Screen {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN || e.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER) Sounds.pressed(this);
         int k = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (chooser != null) return chooserKey(e);
@@ -648,6 +655,7 @@ public class SettingsActivity extends Screen {
         }
 
         Row r = rows.get(rowIndex);
+        if (ok) Sounds.ok(this);
         if (vertical) {
             int to = rowIndex + up;
             if (to >= 0 && to < rows.size()) focusRow(to);

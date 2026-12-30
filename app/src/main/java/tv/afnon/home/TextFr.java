@@ -242,6 +242,8 @@ final class TextFr extends Text {
     @Override String photosWebHelp() { return "La télé cherche chaque jour de nouveaux paysages gratuits"; }
     @Override String overHomeRow() { return "Toujours ouvrir sur Afnon Photos"; }
     @Override String overHomeHelp() { return "À la place de l'accueil d'origine de la télé"; }
+    @Override String soundsRow() { return "Sons de la télécommande"; }
+    @Override String soundsHelp() { return "Un petit son quand on change d'icône et sur OK"; }
     @Override String photosMoveRow() { return "Photos en mouvement"; }
     @Override String photosMoveHelp() { return "Un mouvement lent, comme une caméra · à couper si la télé ralentit"; }
     @Override String saverPhotosHelp() { return "Vos photos, avec l'heure et la prochaine prière"; }

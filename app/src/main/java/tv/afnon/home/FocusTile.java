@@ -42,6 +42,7 @@ class FocusTile extends FrameLayout {
         setFocusable(true);
         setClickable(true);
         setClipChildren(false);
+        setSoundEffectsEnabled(false);   // Sounds has its own
         border.setStyle(Paint.Style.STROKE);
         setRest(Ui.GLASS, 0, 0);
     }
@@ -82,10 +83,17 @@ class FocusTile extends FrameLayout {
     @Override
     protected void onFocusChanged(boolean gained, int direction, android.graphics.Rect previous) {
         super.onFocusChanged(gained, direction, previous);
+        if (gained) Sounds.move(getContext());
         float s = gained ? focusScale : 1f;
         animate().scaleX(s).scaleY(s).setDuration(Tokens.DUR_FOCUS_MS).setInterpolator(Ui.EASE).start();
         if (look != null) look.apply(gained);
         invalidate();
+    }
+
+    @Override
+    public boolean performClick() {
+        Sounds.ok(getContext());
+        return super.performClick();
     }
 
     @Override
