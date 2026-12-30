@@ -36,7 +36,7 @@ final class Updates {
 
     private static final String REPO = "fayedou33/afnon-android-tv-launcher";
 /** The branch that holds the app and its version, as the phone installer reads them. */
-    private static final String BASE = "https://raw.githubusercontent.com/" + REPO + "/telecharger/";
+    private static final String RAW = "https://raw.githubusercontent.com/" + REPO + "/";
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static int state = IDLE, failure, percent;
@@ -108,10 +108,34 @@ final class Updates {
         }
     }
 
+    /**
+     * The newest commit of a branch, asked of GitHub's git address: a file at a branch's name may come as it was up to five
+     * minutes ago, at a commit never. The branch's name if it can't be read.
+     */
+    private static String commit(String branch) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("https://github.com/" + REPO + "/info/refs?service=git-upload-pack").openConnection();
+            c.setConnectTimeout(15_000);
+            c.setReadTimeout(15_000);
+            c.setUseCaches(false);
+            try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))) {
+                for (String l; (l = in.readLine()) != null; ) {
+                    // Four digits of length, the commit, a space, the branch.
+                    if (l.endsWith(" refs/heads/" + branch) && l.length() >= 44) return l.substring(4, 44);
+                }
+            } finally {
+                c.disconnect();
+            }
+        } catch (IOException ignored) {
+            // The branch's name still works, a little late.
+        }
+        return branch;
+    }
+
     /** The version on offer ("1.1"); null if GitHub can't be reached. */
     private static String latestTag() {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(BASE + "version.txt?t=" + System.currentTimeMillis()).openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(RAW + commit("telecharger") + "/version.txt").openConnection();
             c.setConnectTimeout(15_000);
             c.setReadTimeout(15_000);
             try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))) {
@@ -145,7 +169,7 @@ final class Updates {
                 if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
                 id = pi.createSession(p);
                 try (PackageInstaller.Session s = pi.openSession(id)) {
-                    download(s, BASE + "afnon.apk?t=" + System.currentTimeMillis());
+                    download(s, RAW + commit("telecharger") + "/afnon.apk");
                     set(INSTALLING);
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     PendingIntent done = PendingIntent.getBroadcast(c, id, new Intent(c, Result.class), flags);

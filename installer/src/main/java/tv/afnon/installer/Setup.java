@@ -24,8 +24,6 @@ final class Setup {
     static final String PACKAGE = "tv.afnon.photos";
     private static final String REPO = "fayedou33/afnon-android-tv-launcher";
     private static final String RAW = "https://raw.githubusercontent.com/" + REPO + "/";
-    /** The branch that holds the app itself and its version. */
-    private static final String APK = RAW + "telecharger/afnon.apk", VERSION = RAW + "telecharger/version.txt";
 
     /** One setup command (a line of tools/setup-steps.txt) and its check ("?|" line after it), if any. */
     static final class Step {
@@ -62,7 +60,7 @@ final class Setup {
 
     /** The setup steps for that release; never empty. */
     static List<Step> steps(String tag) {
-        String text = tag == null ? null : fetch(RAW + "main/tools/setup-steps.txt");
+        String text = tag == null ? null : fetch(RAW + commit("main") + "/tools/setup-steps.txt");
         List<Step> steps = parseSteps(text);
         return steps.isEmpty() ? parseSteps(FALLBACK_STEPS) : steps;
     }
@@ -103,7 +101,7 @@ final class Setup {
     /** The clean catalogue; empty when GitHub can't be reached. */
     static List<Bloat> catalogue() {
         List<Bloat> out = new ArrayList<>();
-        String text = fetch(RAW + "main/tools/clean-catalog.tsv");
+        String text = fetch(RAW + commit("main") + "/tools/clean-catalog.tsv");
         if (text == null) return out;
         for (String line : text.split("\n")) {
             if (line.startsWith("#") || line.trim().isEmpty()) continue;
@@ -122,7 +120,7 @@ final class Setup {
 
     /** The version on offer ("1.0"), or null if GitHub can't be reached. */
     static String latestTag() {
-        String v = fetch(VERSION);
+        String v = fetch(RAW + commit("telecharger") + "/version.txt");
         return v == null || v.trim().isEmpty() ? null : v.trim();
     }
 
@@ -130,7 +128,7 @@ final class Setup {
     static File download(File dir, Progress progress) throws IOException {
         File part = new File(dir, "afnon.apk.part");
         File apk = new File(dir, "afnon.apk");
-        HttpURLConnection c = (HttpURLConnection) new URL(fresh(APK)).openConnection();
+        HttpURLConnection c = (HttpURLConnection) new URL(RAW + commit("telecharger") + "/afnon.apk").openConnection();
         c.setConnectTimeout(20_000);
         c.setReadTimeout(30_000);
         try {
@@ -158,8 +156,29 @@ final class Setup {
         return apk;
     }
 
-    /** GitHub hands out a file as it was up to five minutes ago; an address of its own gets it as it is now. */
-    private static String fresh(String url) { return url + "?t=" + System.currentTimeMillis(); }
+    /**
+     * The newest commit of a branch, asked of GitHub's git address: a file at a branch's name may come as it was up to five
+     * minutes ago, at a commit never. The branch's name if it can't be read.
+     */
+    static String commit(String branch) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("https://github.com/" + REPO + "/info/refs?service=git-upload-pack").openConnection();
+            c.setConnectTimeout(15_000);
+            c.setReadTimeout(15_000);
+            c.setUseCaches(false);
+            try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))) {
+                for (String l; (l = in.readLine()) != null; ) {
+                    // Four digits of length, the commit, a space, the branch.
+                    if (l.endsWith(" refs/heads/" + branch) && l.length() >= 44) return l.substring(4, 44);
+                }
+            } finally {
+                c.disconnect();
+            }
+        } catch (IOException ignored) {
+            // The branch's name still works, a little late.
+        }
+        return branch;
+    }
 
     /** What a step that failed is shown with: the TV, the Home it opens, the launchers it has on, and whether ours runs. */
     static final String WHY = "echo \"$(getprop ro.product.brand) $(getprop ro.product.model), Android $(getprop ro.build.version.release)\"; "
@@ -171,7 +190,7 @@ final class Setup {
     /** A small text file from GitHub, or null. */
     private static String fetch(String url) {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(fresh(url)).openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(15_000);
             c.setReadTimeout(20_000);
             try {
