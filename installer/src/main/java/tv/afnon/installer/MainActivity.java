@@ -642,14 +642,19 @@ public final class MainActivity extends Activity {
                             : s.required ? Timeline.State.FAILED : Timeline.State.SKIPPED;
                 }
             }
-            if (end == Timeline.State.FAILED) allRequired = false;
+            String why = "";
+            if (end == Timeline.State.FAILED) {
+                allRequired = false;
+                why = "\n" + a.shell(Setup.WHY).out.trim();
+            }
+            String cause = why;
             Timeline.State shown = end;
             post(g, () -> {
                 boolean keepNote = shown == Timeline.State.CHECKED && timeline.hasNote(row);
                 timeline.set(row, shown);
                 if (keepNote) timeline.note(row, getString(R.string.state_was_set));
                 if (shown == Timeline.State.SKIPPED) timeline.note(row, getString(R.string.state_not_here));
-                if (shown == Timeline.State.FAILED) timeline.note(row, getString(R.string.state_failed));
+                if (shown == Timeline.State.FAILED) timeline.note(row, getString(R.string.state_failed) + cause);
                 hero.progress(at);
             });
         }

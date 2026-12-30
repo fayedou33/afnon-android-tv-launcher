@@ -45,7 +45,7 @@ final class Setup {
     private static final String FALLBACK_STEPS =
             "0|L'ancienne version d'Afnon est supprimée|حذف أفنون القديم|am start -n tv.afnon.photos/tv.afnon.home.MainActivity >/dev/null; sleep 4; a=$(pidof tv.afnon.photos); sleep 3; [ -n \"$a\" ] && [ \"$(pidof tv.afnon.photos)\" = \"$a\" ] && pm uninstall tv.afnon.home\n"
             + "?|! pm list packages | grep -qx 'package:tv.afnon.home'\n"
-            + "1|Afnon Photos est l'écran d'accueil|أفنون هو الشاشة الرئيسية|O=/data/local/tmp/afnon_home_ok; C=/data/local/tmp/afnon-cleaned.txt; on() { pm list packages -e \"$1\" | grep -qx \"package:$1\"; }; front() { a=$(pidof tv.afnon.photos) || return 1; sleep 3; dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -q ' tv.afnon.photos/' && [ \"$(pidof tv.afnon.photos)\" = \"$a\" ]; }; home() { cmd package set-home-activity --user 0 tv.afnon.photos/tv.afnon.home.MainActivity >/dev/null; for i in 1 2 3; do input keyevent KEYCODE_HOME; sleep 2; front && return 0; done; return 1; }; cmd role add-role-holder --user 0 android.app.role.HOME tv.afnon.photos >/dev/null 2>&1; X=com.google.android.apps.tv.launcherx; T=com.google.android.tvlauncher; if on $X; then S=$X/$X.home.HomeActivity; P=\"com.google.android.tungsten.setupwraith $X\"; elif on $T; then S=$T/.MainActivity; P=$T; else P=; fi; H=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1); case \"$H\" in \"${P##* }\"/*) S=$H ;; esac; if [ -z \"$P\" ]; then home; else rm -f $O; nohup sh -c \"i=0; while [ \\$i -lt 300 ]; do [ -f $O ] && exit 0; sleep 1; i=\\$((i+1)); done; for p in $P; do pm enable \\$p; done; cmd package set-home-activity --user 0 $S; input keyevent KEYCODE_HOME\" >/dev/null 2>&1 & for p in $P; do on $p && pm disable-user --user 0 $p >/dev/null && { grep -qx $p $C 2>/dev/null || echo $p >> $C; }; done; if home; then touch $O; else for p in $P; do pm enable $p >/dev/null; done; cmd package set-home-activity --user 0 $S >/dev/null; input keyevent KEYCODE_HOME; touch $O; false; fi; fi\n"
+            + "1|Afnon Photos est l'écran d'accueil|أفنون هو الشاشة الرئيسية|O=/data/local/tmp/afnon_home_ok; C=/data/local/tmp/afnon-cleaned.txt; on() { pm list packages -e \"$1\" | grep -qx \"package:$1\"; }; front() { a=$(pidof tv.afnon.photos) || return 1; sleep 3; dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -q ' tv.afnon.photos/' && [ \"$(pidof tv.afnon.photos)\" = \"$a\" ]; }; home() { for i in 1 2 3 4 5; do cmd package set-home-activity --user 0 tv.afnon.photos/tv.afnon.home.MainActivity >/dev/null; input keyevent KEYCODE_HOME; sleep 3; front && return 0; done; return 1; }; cmd role add-role-holder --user 0 android.app.role.HOME tv.afnon.photos >/dev/null 2>&1; X=com.google.android.apps.tv.launcherx; T=com.google.android.tvlauncher; if on $X; then S=$X/$X.home.HomeActivity; P=\"com.google.android.tungsten.setupwraith $X\"; elif on $T; then S=$T/.MainActivity; P=$T; else P=; fi; H=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1); case \"$H\" in \"${P##* }\"/*) S=$H ;; esac; if [ -z \"$P\" ]; then home; else rm -f $O; nohup sh -c \"i=0; while [ \\$i -lt 300 ]; do [ -f $O ] && exit 0; sleep 1; i=\\$((i+1)); done; for p in $P; do pm enable \\$p; done; cmd package set-home-activity --user 0 $S; input keyevent KEYCODE_HOME\" >/dev/null 2>&1 & for p in $P; do on $p && pm disable-user --user 0 $p >/dev/null && { grep -qx $p $C 2>/dev/null || echo $p >> $C; }; done; if home; then touch $O; else for p in $P; do pm enable $p >/dev/null; done; cmd package set-home-activity --user 0 $S >/dev/null; input keyevent KEYCODE_HOME; touch $O; false; fi; fi\n"
             + "?|cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1 | grep -q '^tv.afnon.photos/' && ! pm list packages -e com.google.android.apps.tv.launcherx | grep -q .\n"
             + "1|Adhan et boutons de la télécommande|أزرار جهاز التحكم والأذان|s=$(settings get secure enabled_accessibility_services | tr ':' '\\n' | grep -v '^tv.afnon.home/' | tr '\\n' ':'); s=${s%:}; case \"$s\" in *tv.afnon.photos/tv.afnon.home.RemoteKeys*) ;; ''|null) s=tv.afnon.photos/tv.afnon.home.RemoteKeys ;; *) s=\"$s:tv.afnon.photos/tv.afnon.home.RemoteKeys\" ;; esac; settings put secure enabled_accessibility_services \"$s\" && settings put secure accessibility_enabled 1\n"
             + "?|! settings get secure enabled_accessibility_services | grep -qE '(^|:)tv.afnon.home/' && settings get secure enabled_accessibility_services | grep -q 'tv.afnon.photos/tv.afnon.home.RemoteKeys' && [ \"$(settings get secure accessibility_enabled)\" = 1 ]\n"
@@ -130,7 +130,7 @@ final class Setup {
     static File download(File dir, Progress progress) throws IOException {
         File part = new File(dir, "afnon.apk.part");
         File apk = new File(dir, "afnon.apk");
-        HttpURLConnection c = (HttpURLConnection) new URL(APK).openConnection();
+        HttpURLConnection c = (HttpURLConnection) new URL(fresh(APK)).openConnection();
         c.setConnectTimeout(20_000);
         c.setReadTimeout(30_000);
         try {
@@ -158,10 +158,20 @@ final class Setup {
         return apk;
     }
 
+    /** GitHub hands out a file as it was up to five minutes ago; an address of its own gets it as it is now. */
+    private static String fresh(String url) { return url + "?t=" + System.currentTimeMillis(); }
+
+    /** What a step that failed is shown with: the TV, the Home it opens, the launchers it has on, and whether ours runs. */
+    static final String WHY = "echo \"$(getprop ro.product.brand) $(getprop ro.product.model), Android $(getprop ro.build.version.release)\"; "
+            + "echo \"Home: $(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1)\"; "
+            + "echo \"On: $(pm list packages -e | grep -iE 'launcher|afnon|setupwraith|tvhome' | cut -d: -f2 | tr '\\n' ' ')\"; "
+            + "echo \"Afnon: $(pidof tv.afnon.photos)\"; dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | sed 's/^ *//'; "
+            + "logcat -b crash -d 2>/dev/null | grep -A4 'Process: tv.afnon.photos' | tail -n 5";
+
     /** A small text file from GitHub, or null. */
     private static String fetch(String url) {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(fresh(url)).openConnection();
             c.setConnectTimeout(15_000);
             c.setReadTimeout(20_000);
             try {

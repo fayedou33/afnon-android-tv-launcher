@@ -80,6 +80,12 @@ public class MainActivity extends Screen {
     private int lastFav;
     /** Every app, turning beside the favourites. */
     private AppWheel wheel;
+    /** The Wi-Fi at the top: its icon, faint without a network, and its name while it is focused. */
+    private FocusTile wifi;
+    private Icon wifiIcon;
+    private TextView wifiName;
+    /** The next prayer among the others: a warm gold that reads on any picture. */
+    private static final int NEXT_PRAYER = 0xFFFFD25E;
     /** What Home was built with, so it rebuilds when All apps changes favourites or apps come and go. */
     private String builtApps = "";
     private List<String> favApps;
@@ -253,6 +259,7 @@ public class MainActivity extends Screen {
         place(when, 96, 72, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         buildPrayers();
+        buildWifi();
         buildFavourites();
         List<String> all = Apps.sorted(this, t);
         wheel = new AppWheel(this, all, i -> appName(all.get(i)), ui400, ui600);
@@ -305,6 +312,42 @@ public class MainActivity extends Screen {
         plp.setMarginEnd(Ui.ipx(96));
         plp.topMargin = Ui.ipx(84);
         root.addView(prayers, plp);
+    }
+
+    /** The Wi-Fi, a bare icon at the top of the screen; OK opens the TV's network settings. */
+    private void buildWifi() {
+        wifi = new FocusTile(this, 0).setBare().setFocusScale(1.35f);
+        wifiIcon = new Icon(this, Icon.WIFI, 2f);
+        wifi.addView(wifiIcon, new FrameLayout.LayoutParams(Ui.ipx(48), Ui.ipx(48), Gravity.CENTER));
+        wifi.setContentDescription("Wi-Fi");
+        wifiName = onPhoto(ui500, 26);
+        wifiName.setGravity(Gravity.CENTER_HORIZONTAL);
+        wifiName.setSingleLine(true);
+        wifiName.setEllipsize(TextUtils.TruncateAt.END);
+        wifiName.setAlpha(0f);
+        wifi.setLook(f -> styleWifi());
+        wifi.setOnClickListener(v -> startSafely(new Intent(Settings.ACTION_WIFI_SETTINGS)));
+        wifi.setOnFocusChangeListener((v, has) -> {
+            wifiName.animate().alpha(has ? 1f : 0f).setDuration(200).start();
+            if (has && tools.getAlpha() > 0) showTools(false);
+        });
+        placeTile(wifi, 780, 76, 80, 80);
+        place(wifiName, 640, 170, 360, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private void styleWifi() {
+        if (wifiIcon == null || wifiName == null) return;
+        boolean on = false;
+        try {
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            android.net.wifi.WifiInfo i = wm == null ? null : wm.getConnectionInfo();
+            on = i != null && i.getIpAddress() != 0;
+        } catch (SecurityException ignored) {
+            // Shown as without a network.
+        }
+        wifiIcon.setColor(on ? 0xFFFFFFFF : 0x66FFFFFF);
+        String name = on ? ssid() : null;
+        wifiName.setText(name != null ? name : on ? "Wi-Fi" : t.network());
     }
 
     /** The favourites: each app's own icon and its name, along the bottom from the start side, under the clock. The focused one
@@ -415,6 +458,7 @@ public class MainActivity extends Screen {
         idle = on;
         boolean onTools = tools.hasFocus();
         prayers.animate().alpha(on ? 0f : 1f).setDuration(800).start();
+        wifi.animate().alpha(on ? 0f : 1f).setDuration(on ? 800 : 200).start();
         for (View f : favTiles) f.animate().alpha(on || onTools ? 0f : 1f).setDuration(on ? 800 : 200).start();
         wheel.animate().alpha(on || onTools ? 0f : 1f).setDuration(on ? 800 : 200).start();
         tools.animate().alpha(!on && onTools ? 1f : 0f).setDuration(on ? 800 : 200).start();
@@ -452,6 +496,7 @@ public class MainActivity extends Screen {
         day = new PrayerDay(this, now);
         if (secondsUntil(day.nextTime, now) == 0) day = new PrayerDay(this, new Date(now.getTime() + 1000));
 
+        styleWifi();
         readClockFormat();
         clock.setText(time(now, 0.35f));
         date.setText(longDate(t, now));
@@ -465,6 +510,7 @@ public class MainActivity extends Screen {
             prayerTime[i].setText(time(day.times[n], 0.55f));
             for (TextView v : new TextView[] {prayerName[i], prayerTime[i]}) {
                 v.setTypeface(next ? ui600 : ui400);
+                v.setTextColor(next ? NEXT_PRAYER : 0xFFFFFFFF);
                 v.setAlpha(next ? 1f : 0.85f);
             }
         }
@@ -499,6 +545,7 @@ public class MainActivity extends Screen {
         for (View n : nodes) if (n != null) n.setFocusable(on);
         for (View f : favTiles) f.setFocusable(on);
         wheel.setFocusable(on);
+        wifi.setFocusable(on);
     }
 
     // ---------------------------------------------------------------- radio
@@ -979,7 +1026,7 @@ public class MainActivity extends Screen {
     }
 
     /** Left and Right along the row in front, past its end into the column of all apps, where Up and Down turn it; Down to
-     * the buttons, Up back to the favourites. Mirrored in Arabic. */
+     * the buttons and Up to the Wi-Fi. Mirrored in Arabic. */
     private void move(int key) {
         View f = getCurrentFocus();
         int step = key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
@@ -989,12 +1036,17 @@ public class MainActivity extends Screen {
             if (step > 0 && fav == favTiles.size() - 1 && !wheel.isEmpty()) wheel.requestFocus();
             else if (step != 0) focusFav(fav + step);
             else if (key == KeyEvent.KEYCODE_DPAD_DOWN) nodes[ALL].requestFocus();
+            else if (key == KeyEvent.KEYCODE_DPAD_UP) wifi.requestFocus();
             return;
         }
         if (f == wheel && f != null) {
             if (step < 0) focusFav(favTiles.size() - 1);
             else if (key == KeyEvent.KEYCODE_DPAD_DOWN) wheel.turn(1);
-            else if (key == KeyEvent.KEYCODE_DPAD_UP) wheel.turn(-1);
+            else if (key == KeyEvent.KEYCODE_DPAD_UP && !wheel.turn(-1)) wifi.requestFocus();
+            return;
+        }
+        if (f == wifi && f != null) {
+            if (key == KeyEvent.KEYCODE_DPAD_DOWN) focusFav(lastFav);
             return;
         }
         int at = java.util.Arrays.asList(nodes).indexOf(f);

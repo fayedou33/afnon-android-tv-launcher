@@ -12,6 +12,7 @@ All notable changes to Afnon. Versions match `versionName` in `app/build.gradle`
 - Home shows only the time, the prayers and the favourites, with no frames; the other buttons appear with Down.
 - Beside the favourites, every app in a column that turns; the further from the chosen one, the more they melt into the
   picture.
+- The Wi-Fi at the top of Home opens the network settings, and the next prayer is in gold.
 - Setup removes the original Afnon once this one runs. Updates come from this fork.
 - Settings keeps the essentials, see-through over the photos.
 

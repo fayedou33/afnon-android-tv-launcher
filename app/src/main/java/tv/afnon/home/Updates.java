@@ -111,7 +111,7 @@ final class Updates {
     /** The version on offer ("1.1"); null if GitHub can't be reached. */
     private static String latestTag() {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(BASE + "version.txt").openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(BASE + "version.txt?t=" + System.currentTimeMillis()).openConnection();
             c.setConnectTimeout(15_000);
             c.setReadTimeout(15_000);
             try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))) {
@@ -145,7 +145,7 @@ final class Updates {
                 if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
                 id = pi.createSession(p);
                 try (PackageInstaller.Session s = pi.openSession(id)) {
-                    download(s, BASE + "afnon.apk");
+                    download(s, BASE + "afnon.apk?t=" + System.currentTimeMillis());
                     set(INSTALLING);
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     PendingIntent done = PendingIntent.getBroadcast(c, id, new Intent(c, Result.class), flags);
