@@ -80,6 +80,8 @@ public class MainActivity extends Screen {
     private int lastFav;
     /** Every app, turning beside the favourites. */
     private AppWheel wheel;
+    /** The cat and the mouse along the foot of the screen. */
+    private Chase chase;
     /** The Wi-Fi at the top: its icon, faint without a network, and its name while it is focused. */
     private FocusTile wifi;
     private Icon wifiIcon;
@@ -214,6 +216,7 @@ public class MainActivity extends Screen {
     protected void onPause() {
         Reminders.home = null;
         Radio.unlisten(onRadio);
+        chase.stop();
         super.onPause();
     }
 
@@ -222,6 +225,8 @@ public class MainActivity extends Screen {
         render(false);
         if (!idle && card == null && radioCard == null && inputsPanel == null
                 && android.os.SystemClock.uptimeMillis() - lastKey > IDLE_MS) setIdle(true);
+        if (card != null || radioCard != null || inputsPanel != null || tools.hasFocus() || !Chase.on(this)) chase.stop();
+        else chase.tick(android.os.SystemClock.uptimeMillis() - lastKey, idle || t.ar ? null : logos());
         // The prayer the card was about has arrived (the call takes over) or the card outlived its prayer.
         if (card != null && day != null && !day.nextTime.equals(cardFor)) dismissReminder();
     }
@@ -259,11 +264,14 @@ public class MainActivity extends Screen {
 
         buildPrayers();
         buildWifi();
+        chase = new Chase(this);
+        place(chase.back, 0, Chase.TOP, 1920, Chase.HEIGHT);
         buildFavourites();
         List<String> all = Apps.sorted(this, t);
         wheel = new AppWheel(this, all, i -> appName(all.get(i)), ui400, ui600);
         wheel.setOnFocusChangeListener((v, has) -> { if (has && tools.getAlpha() > 0) showTools(false); });
         place(wheel, 1620, 400, 220, 620);
+        place(chase.front, 0, Chase.TOP, 1920, Chase.HEIGHT);
         buildTools();
 
         setContentView(root);
@@ -466,6 +474,7 @@ public class MainActivity extends Screen {
     }
 
     private void wake() {
+        if (chase != null) chase.stop();
         lastKey = android.os.SystemClock.uptimeMillis();
         if (idle) setIdle(false);
     }
@@ -474,6 +483,13 @@ public class MainActivity extends Screen {
     private void focusHome() {
         lastFav = 0;
         focusFav(0);
+    }
+
+    /** The favourites' logos in their order, for the mouse to hide behind. */
+    private Drawable[] logos() {
+        Drawable[] out = new Drawable[favApps.size()];
+        for (int i = 0; i < out.length; i++) out[i] = Logo.ready(this, favApps.get(i));
+        return out;
     }
 
     private void focusFav(int i) {

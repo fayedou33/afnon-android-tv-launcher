@@ -302,6 +302,12 @@ public class SettingsActivity extends Screen {
                     void set(boolean on) { Prefs.setSaverTime(c, on); }
                 });
                 list.add(new Row(TOGGLE) {
+                    String label() { return t.chaseRow(); }
+                    String help() { return t.chaseHelp(); }
+                    boolean on() { return Chase.on(c); }
+                    void set(boolean on) { Chase.set(c, on); }
+                });
+                list.add(new Row(TOGGLE) {
                     String label() { return t.soundsRow(); }
                     String help() { return t.soundsHelp(); }
                     boolean on() { return Sounds.on(c); }

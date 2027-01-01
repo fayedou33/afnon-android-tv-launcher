@@ -305,6 +305,8 @@ class Text {
     String photosWebHelp() { return ar ? "يجلب التلفاز مناظر مجانية جديدة كل يوم" : "The TV fetches new free landscapes every day"; }
     String overHomeRow() { return ar ? "افتح أفنون دائمًا" : "Always open on Afnon Photos"; }
     String overHomeHelp() { return ar ? "بدل الشاشة الرئيسية الأصلية للتلفاز" : "In place of the TV's own home screen"; }
+    String chaseRow() { return ar ? "القط والفأر" : "The cat and the mouse"; }
+    String chaseHelp() { return ar ? "يتسابقان أحيانًا أسفل الشاشة الرئيسية" : "They run along the foot of Home now and then"; }
     String soundsRow() { return ar ? "أصوات جهاز التحكم" : "Remote sounds"; }
     String soundsHelp() { return ar ? "صوت خفيف عند التنقل والضغط على OK" : "A soft tap as you move and on OK"; }
     String photosMoveRow() { return ar ? "صور متحركة" : "Moving photos"; }

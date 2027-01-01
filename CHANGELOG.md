@@ -19,6 +19,8 @@ All notable changes to Afnon. Versions match `versionName` in `app/build.gradle`
   the side.
 - The photos screensaver has a large clock with its seconds, and the Hijri date.
 - Settings → Device → Stops and restarts: when Afnon closed or the TV started, and why.
+- A cat after a mouse along the foot of Home, now and then, in three short stories; any key ends it, and Settings → Image
+  and display turns it off.
 - Setup removes the original Afnon once this one runs. Updates come from this fork.
 - Settings keeps the essentials, see-through over the photos.
 

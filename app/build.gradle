@@ -11,8 +11,8 @@ android {
         applicationId 'tv.afnon.photos'
         minSdk 26
         targetSdk 34
-        versionCode 9
-        versionName '1.8'
+        versionCode 10
+        versionName '1.9'
     }
 
     // The signing key stays out of the repository: AFNON_SIGNING names a properties file (storeFile, password).
