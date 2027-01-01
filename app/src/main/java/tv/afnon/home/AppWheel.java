@@ -26,7 +26,7 @@ import java.util.function.IntFunction;
  */
 final class AppWheel extends FrameLayout {
     /** Between two apps, and how many of them from the middle an app is fully gone (design px). */
-    private static final float STEP = 116, GONE = 3.4f;
+    private static final float STEP = 86, GONE = 3.4f;
     private static final long TURN_MS = 260;
 
     private final List<String> apps = new ArrayList<>();
@@ -106,7 +106,7 @@ final class AppWheel extends FrameLayout {
             if (v == null) items.set(i, v = item(i));
             read(i);
             boolean on = i == chosen && isFocused();
-            float show = 1 - away / GONE, middle = Math.max(0, 1 - away), scale = 1 + (isFocused() ? 0.28f : 0) * middle;
+            float show = 1 - away / GONE, middle = Math.max(0, 1 - away), scale = 1 + (isFocused() ? 0.2f : 0) * middle;
             v.setVisibility(VISIBLE);
             v.setTranslationY(Ui.px(STEP) * (d + (isFocused() ? Math.signum(d) * Math.min(1, away) * 0.12f : 0)));
             // Curved: gone sooner and more gently than a straight line.
@@ -123,23 +123,23 @@ final class AppWheel extends FrameLayout {
         v.setGravity(Gravity.CENTER_VERTICAL);
         ImageView icon = new ImageView(c);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        v.addView(icon, new LinearLayout.LayoutParams(Ui.ipx(76), Ui.ipx(76)));
+        v.addView(icon, new LinearLayout.LayoutParams(Ui.ipx(56), Ui.ipx(56)));
         TextView t = new TextView(c);
         t.setText(name.apply(i));
         t.setTypeface(plain);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.px(25));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.px(21));
         t.setTextColor(0xFFFFFFFF);
         t.setShadowLayer(Ui.px(8), 0, Ui.px(2), 0x80000000);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-        lp.setMarginStart(Ui.ipx(20));
+        lp.setMarginStart(Ui.ipx(14));
         v.addView(t, lp);
-        LayoutParams vp = new LayoutParams(Ui.ipx(300), Ui.ipx(90), Gravity.CENTER_VERTICAL | Gravity.START);
+        LayoutParams vp = new LayoutParams(Ui.ipx(220), Ui.ipx(68), Gravity.CENTER_VERTICAL | Gravity.START);
         addView(v, vp);
         // It grows from its icon's side, so the names stay in line and inside the screen.
-        v.setPivotX(getResources().getConfiguration().getLayoutDirection() == LAYOUT_DIRECTION_RTL ? Ui.px(300) : 0);
-        v.setPivotY(Ui.px(45));
+        v.setPivotX(getResources().getConfiguration().getLayoutDirection() == LAYOUT_DIRECTION_RTL ? Ui.px(220) : 0);
+        v.setPivotY(Ui.px(34));
         return v;
     }
 
@@ -149,7 +149,7 @@ final class AppWheel extends FrameLayout {
         Context c = getContext();
         String pkg = apps.get(i);
         new Thread(() -> {
-            Drawable large = Apps.largeIcon(c, pkg), d = large != null ? large : Apps.icon(c, pkg);
+            Drawable d = Logo.of(c, pkg);
             main.post(() -> {
                 if (items.get(i) == null) items.set(i, item(i));
                 ((ImageView) items.get(i).getChildAt(0)).setImageDrawable(d);

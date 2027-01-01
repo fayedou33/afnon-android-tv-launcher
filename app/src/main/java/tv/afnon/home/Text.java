@@ -432,7 +432,7 @@ class Text {
             {"0.11",
                 "Seven colour schemes, in Settings → Display & language",
                 "Screensaver: the Quran's verses, first to last or as revealed, or one verse a day",
-                "Up to six favourite apps, which can show as icons only",
+                "Up to five favourite apps, which can show as icons only",
                 "Bahasa Indonesia",
                 "American English for cities in the United States",
                 "Favourite apps that are not installed for a while are no longer forgotten"},
@@ -573,6 +573,23 @@ class Text {
     String deviceRow() { return ar ? "إعدادات التلفاز" : "TV settings"; }
     String deviceHelp() { return ar ? "الصورة والصوت والتطبيقات والنظام" : "Picture, sound, apps and system"; }
     // Settings → Device → Afnon updates (Updates): Afnon contacts GitHub only when OK is pressed there.
+    String healthRow() { return ar ? "سجلّ التوقّف" : "Stops and restarts"; }
+    String healthHelp() { return ar ? "متى توقّف أفنون ولماذا" : "When Afnon closed, and why"; }
+    String healthNone() { return ar ? "لا شيء" : "Nothing so far"; }
+    String tvStarted() { return ar ? "بدأ تشغيل التلفاز" : "the TV started"; }
+    String offAfterHome() { return ar ? "انطفأت الشاشة بعد زر الرئيسية" : "the screen went off after Home"; }
+    /** Why Android says the app closed (ApplicationExitInfo). */
+    String closed(int reason, int status) {
+        switch (reason) {
+            case 3: return ar ? "الذاكرة ممتلئة" : "memory full";
+            case 4: case 5: return ar ? "خطأ" : "an error";
+            case 6: return ar ? "تجمّد" : "frozen";
+            case 9: return ar ? "استهلاك كبير" : "used too much";
+            case 10: case 11: return ar ? "أُغلق" : "closed by someone";
+            case 16: return ar ? "تحديث" : "an update";
+            default: return (ar ? "توقّف" : "stopped") + " (" + reason + "/" + status + ")";
+        }
+    }
     String updateRow() { return ar ? "تحديث أفنون" : "Afnon updates"; }
     String updateHelp(int state, int failure, String current, String latest) {
         String now = version(current);

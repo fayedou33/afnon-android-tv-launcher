@@ -33,9 +33,9 @@ final class Apps {
     private Apps() {}
 
     /** Home's favourites row is never shorter than this: when fewer are saved, other apps fill it. */
-    static final int FAVOURITE_SLOTS = 4;
+    static final int FAVOURITE_SLOTS = 5;
     /** How many favourites can be saved: Home shows them all at once, the tiles narrowing to fit five or six. */
-    static final int FAVOURITES_MAX = 6;
+    static final int FAVOURITES_MAX = 5;
 
     private static final String[] DEFAULT_FAVOURITES = {
         "com.google.android.youtube.tv", "net.mbc.shahidTV", "dev.ctv.tv", "com.tcl.browser"};

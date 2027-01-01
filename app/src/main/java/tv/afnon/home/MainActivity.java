@@ -89,7 +89,6 @@ public class MainActivity extends Screen {
     /** What Home was built with, so it rebuilds when All apps changes favourites or apps come and go. */
     private String builtApps = "";
     private List<String> favApps;
-    private final java.util.Map<String, Drawable> icons = new java.util.HashMap<>();
     private final java.util.Map<String, String> names = new java.util.HashMap<>();
     /** The reminder card (design/Home.dc.html, mode "approach") and the prayer it is for. */
     private LinearLayout card;
@@ -118,6 +117,7 @@ public class MainActivity extends Screen {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        Health.home(this);
         // What was opened over Home goes with the Home key. A prayer's reminder came by itself and waits for its answer, and
         // the Input button brings a panel of its own (runTest).
         if (!intent.getBooleanExtra(Inputs.EXTRA_PANEL, false)) {
@@ -241,14 +241,13 @@ public class MainActivity extends Screen {
         idle = false;
         favApps = Apps.slots(this, t);
         builtApps = appsKey();
-        icons.clear();
         names.clear();
 
         // The picture fills the screen; everything else is text and icons straight on it, with no frames.
 
         LinearLayout when = new LinearLayout(this);
         when.setOrientation(LinearLayout.VERTICAL);
-        clock = onPhoto(getResources().getFont(R.font.alexandria_light), 150);
+        clock = onPhoto(getResources().getFont(R.font.alexandria_light), 220);
         clock.setIncludeFontPadding(false);
         clock.setFontFeatureSettings("tnum");
         date = onPhoto(ui400, 34);
@@ -264,7 +263,7 @@ public class MainActivity extends Screen {
         List<String> all = Apps.sorted(this, t);
         wheel = new AppWheel(this, all, i -> appName(all.get(i)), ui400, ui600);
         wheel.setOnFocusChangeListener((v, has) -> { if (has && tools.getAlpha() > 0) showTools(false); });
-        place(wheel, 1500, 340, 340, 700);
+        place(wheel, 1620, 400, 220, 620);
         buildTools();
 
         setContentView(root);
@@ -331,8 +330,8 @@ public class MainActivity extends Screen {
             wifiName.animate().alpha(has ? 1f : 0f).setDuration(200).start();
             if (has && tools.getAlpha() > 0) showTools(false);
         });
-        placeTile(wifi, 780, 76, 80, 80);
-        place(wifiName, 640, 170, 360, ViewGroup.LayoutParams.WRAP_CONTENT);
+        placeTile(wifi, 895, 76, 80, 80);
+        place(wifiName, 785, 170, 300, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
     private void styleWifi() {
@@ -356,21 +355,23 @@ public class MainActivity extends Screen {
         favTiles.clear();
         lastFav = 0;
         int count = favApps.size();
-        float w = 230, h = 220, x = 96 - (w - 120) / 2;
+        // Five large ones, as wide apart as the column of apps leaves room for.
+        float size = 180, w = 272, h = 256, x = 96 - (w - size) / 2;
         for (int i = 0; i < count; i++) {
             String pkg = favApps.get(i);
-            FocusTile b = new FocusTile(this, 0).setBare().setFocusScale(1.25f);
+            FocusTile b = new FocusTile(this, 0).setBare().setFocusScale(1.18f);
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             col.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
             ImageView icon = new ImageView(this);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            if (!icons.containsKey(pkg)) {
-                Drawable large = Apps.largeIcon(this, pkg);
-                icons.put(pkg, large != null ? large : Apps.icon(this, pkg));
-            }
-            icon.setImageDrawable(icons.get(pkg));
-            col.addView(icon, new LinearLayout.LayoutParams(Ui.ipx(120), Ui.ipx(120)));
+            Drawable logo = Logo.ready(this, pkg);
+            if (logo != null) icon.setImageDrawable(logo);
+            else new Thread(() -> {
+                Drawable d = Logo.of(getApplicationContext(), pkg);
+                runOnUiThread(() -> icon.setImageDrawable(d));
+            }, "app-icon").start();
+            col.addView(icon, new LinearLayout.LayoutParams(Ui.ipx(size), Ui.ipx(size)));
             String name = appName(pkg);
             b.setContentDescription(name);
             TextView label = onPhoto(ui400, 26);
@@ -396,7 +397,7 @@ public class MainActivity extends Screen {
                 lastFav = index;
                 showTools(false);
             });
-            placeTile(b, x + i * w, 764, w, h);
+            placeTile(b, x + i * w, 728, w, h);
             favTiles.add(b);
         }
     }
@@ -499,6 +500,8 @@ public class MainActivity extends Screen {
         styleWifi();
         readClockFormat();
         clock.setText(time(now, 0.35f));
+        // With AM or PM beside it, it keeps clear of the Wi-Fi.
+        Screen.fit(clock, 220, 120, Ui.px(680));
         date.setText(longDate(t, now));
 
         String[] all = t.prayerNames();

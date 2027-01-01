@@ -47,6 +47,7 @@ public class RemoteKeys extends AccessibilityService {
     static PrayerWatch watch;
     /** The running service, so a new button table applies at once; null while the service is off. */
     private static RemoteKeys running;
+    private android.content.BroadcastReceiver screen;
 
     /**
      * Pref: false once the service was turned off in Settings; {@link #ensureOn} keeps it on otherwise. Unset counts
@@ -61,6 +62,13 @@ public class RemoteKeys extends AccessibilityService {
         Prefs.of(this).edit().putBoolean(PREF_ON, true).apply();
         running = this;
         StockHome.onServiceStart(this);
+        if (screen == null) {
+            screen = new android.content.BroadcastReceiver() {
+                @Override
+                public void onReceive(android.content.Context c, Intent i) { Health.screenOff(c); }
+            };
+            registerReceiver(screen, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF));
+        }
         applyKeys();
         // The radio may have left the TV's sleep timer off (a crash, a reboot mid-listen): put it back.
         Radio.restoreSleep(this);
@@ -192,6 +200,8 @@ public class RemoteKeys extends AccessibilityService {
     @Override
     public void onDestroy() {
         if (running == this) running = null;
+        if (screen != null) unregisterReceiver(screen);
+        screen = null;
         if (watch != null) watch.stop();
         watch = null;
         super.onDestroy();

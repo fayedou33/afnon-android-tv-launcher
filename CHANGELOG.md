@@ -15,6 +15,10 @@ All notable changes to Afnon. Versions match `versionName` in `app/build.gradle`
 - The Wi-Fi at the top of Home opens the network settings, and the next prayer is in gold.
 - A soft tap as the remote moves and on OK (Settings → Image and display).
 - On a TV that keeps its own home screen, this Home opens over it (Settings → Device turns that off).
+- Home's clock is larger. Its favourites: five, larger, each logo without the square it comes on; the column of apps is smaller and further to
+  the side.
+- The photos screensaver has a large clock with its seconds, and the Hijri date.
+- Settings → Device → Stops and restarts: when Afnon closed or the TV started, and why.
 - Setup removes the original Afnon once this one runs. Updates come from this fork.
 - Settings keeps the essentials, see-through over the photos.
 

@@ -63,6 +63,7 @@ final class StockHome {
         }
         if (now.equals(Prefs.of(c).getString("home_opened_for", null))) return;
         Prefs.of(c).edit().putString("home_opened_for", now).apply();
+        Health.started(c);
         if (!on(c) || !setUp(c)) return;
         ResolveInfo home = c.getPackageManager().resolveActivity(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);

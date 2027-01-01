@@ -348,6 +348,11 @@ public class SettingsActivity extends Screen {
                     String help() { return t.updateHelp(Updates.state(), Updates.failure(), Updates.current(c), Updates.latest()); }
                     String value() { return t.updateValue(Updates.state(), Updates.percent(), Updates.latest()); }
                     void open() { Updates.press(c); refresh(); }
+                },
+                new Row(VALUE) {
+                    String label() { return t.healthRow(); }
+                    String help() { return t.healthHelp(); }
+                    void open() { openChooser(t.healthRow(), Health.list(c, t), -1, i -> { }); }
                 });
         }
     }

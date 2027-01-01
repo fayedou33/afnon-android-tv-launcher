@@ -49,6 +49,10 @@ public class AfnonDream extends DreamService {
     private Text t;
     private FrameLayout root, group;
     private TextView clock, date, next, left;
+    /** With the photos only: the seconds beside the clock, and the Hijri date. */
+    private TextView seconds, hijri;
+    /** The clock over the photos (design px), and the gold beside it, as Home's next prayer. */
+    private static final int CLOCK = 340, GOLD = 0xFFFFD98A;
     /** The clock's ص/م font where its digits are Marcellus; else null. */
     private Typeface marker;
     private PrayerDay day;
@@ -174,30 +178,49 @@ public class AfnonDream extends DreamService {
         lastDrift = System.currentTimeMillis();
     }
 
-    /** The photos as on Home, with the time, the date and the next prayer in a corner that moves every minute. */
+    /** The photos as on Home, and over them a large clock with its seconds, both dates and the next prayer; it moves every minute. */
     private void photosUp(Typeface ui) {
         setScreenBright(true);
         photos = new PhotoView(this, false);
         root.addView(photos, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        clock = text(getResources().getFont(R.font.alexandria_light), 128, 0xFFFFFFFF);
-        clock.setIncludeFontPadding(false);
-        date = text(ui, 30, 0xFFFFFFFF);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        Typeface light = getResources().getFont(R.font.alexandria_light);
+        LinearLayout time = new LinearLayout(this);
+        time.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        clock = text(light, CLOCK, 0xFFFFFFFF);
+        seconds = text(light, 120, GOLD);
+        // All digits as wide as each other: nothing moves as the seconds go by.
+        for (TextView v : new TextView[] {clock, seconds}) {
+            v.setIncludeFontPadding(false);
+            v.setFontFeatureSettings("tnum");
+        }
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
+        slp.setMarginStart(Ui.ipx(28));
+        time.addView(clock, new LinearLayout.LayoutParams(-2, -2));
+        time.addView(seconds, slp);
+        date = text(ui, 46, 0xFFFFFFFF);
+        hijri = text(ui, 34, GOLD);
         next = text(ui, 30, 0xFFFFFFFF);
-        left = text(ui, 26, 0xFFFFFFFF);
-        col.addView(clock, wrap(0));
-        col.addView(date, wrap(10));
-        col.addView(next, wrap(22));
-        col.addView(left, wrap(4));
+        left = text(ui, 30, 0xFFFFFFFF);
+        LinearLayout prayer = new LinearLayout(this);
+        prayer.addView(next, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
+        llp.setMarginStart(Ui.ipx(14));
+        prayer.addView(left, llp);
+        col.addView(time, wrap(0));
+        col.addView(date, wrap(24));
+        col.addView(hijri, wrap(10));
+        col.addView(prayer, wrap(34));
         col.addView(radioRow(ui, 0xFFFFFFFF, 0xFFFFFFFF), wrap(16));
-        for (TextView v : new TextView[] {clock, date, next, left}) v.setShadowLayer(Ui.px(8), 0, Ui.px(2), 0x80000000);
-        groupW = 620;
-        groupH = 380;
+        for (TextView v : new TextView[] {clock, seconds, date, hijri, next, left}) v.setShadowLayer(Ui.px(8), 0, Ui.px(2), 0x80000000);
+        groupW = 1360;
+        groupH = 720;
         group = new FrameLayout(this);
-        group.addView(col, new FrameLayout.LayoutParams(-1, -2));
+        group.addView(col, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
         root.addView(group, new FrameLayout.LayoutParams(Ui.ipx(groupW), Ui.ipx(groupH), Gravity.TOP | Gravity.LEFT));
-        place(96, 1080 - 56 - groupH);
+        place((1920 - groupW) / 2, (1080 - groupH) / 2);
         lastDrift = System.currentTimeMillis();
     }
 
@@ -456,13 +479,19 @@ public class AfnonDream extends DreamService {
                 clock.setText(Screen.clock(t, now, h24, 0.35f, marker));
                 // The widest times (10:00 م, 10:00 PM) are wider than the arch at full size: on two lines, they pushed the
                 // last line out of it.
-                Screen.fit(clock, 128, 96, Ui.px(groupW - 2 * 20));
-                Screen.lineHeight(clock, 1f);
-                if (photos != null) date.setText(Screen.longDate(t, now));
+                if (photos != null) Screen.fit(clock, CLOCK, 150, Ui.px(groupW - 220));
+                else Screen.fit(clock, 128, 96, Ui.px(groupW - 2 * 20));
+                // Its own line height with the photos, so the seconds stand on the same line.
+                if (photos == null) Screen.lineHeight(clock, 1f);
+                if (photos != null) {
+                    date.setText(Screen.longDate(t, now));
+                    hijri.setText(t.d(day.hijriDay + " " + t.hijriMonths()[day.hijriMonth] + " " + day.hijriYear));
+                }
                 else date.setText(t.d(Screen.weekday(t, day) + t.sep() + day.hijriDay + " " + t.hijriMonths()[day.hijriMonth]));
                 next.setText(prayer.toString());
             }
         }
+        if (photos != null) seconds.setText(t.d(String.format(java.util.Locale.ROOT, "%02d", now.getTime() / 1000 % 60)));
         if (!verses) {
             long secs = Screen.secondsUntil(day.nextTime, now);
             left.setText(t.inMinutes((secs + 59) / 60, Screen.duration(secs, false)));

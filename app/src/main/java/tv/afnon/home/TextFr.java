@@ -200,6 +200,22 @@ final class TextFr extends Text {
     @Override String networkHelp() { return "Wi-Fi et câble"; }
     @Override String deviceRow() { return "Réglages de la télé"; }
     @Override String deviceHelp() { return "Image, son, applications et système"; }
+    @Override String healthRow() { return "Arrêts et redémarrages"; }
+    @Override String healthHelp() { return "Quand Afnon s'est fermée, et pourquoi"; }
+    @Override String healthNone() { return "Rien pour l'instant"; }
+    @Override String tvStarted() { return "la télé a démarré"; }
+    @Override String offAfterHome() { return "écran éteint juste après Accueil"; }
+    @Override String closed(int reason, int status) {
+        switch (reason) {
+            case 3: return "mémoire pleine";
+            case 4: case 5: return "erreur";
+            case 6: return "bloquée";
+            case 9: return "trop gourmande";
+            case 10: case 11: return "fermée par quelqu'un";
+            case 16: return "mise à jour";
+            default: return "arrêtée (" + reason + "/" + status + ")";
+        }
+    }
     @Override String updateRow() { return "Mise à jour d'Afnon"; }
     @Override String hintMove() { return "▲▼  Se déplacer"; }
     @Override String hintChange() { return "◀▶  Changer"; }
@@ -246,7 +262,7 @@ final class TextFr extends Text {
     @Override String soundsHelp() { return "Un petit son quand on change d'icône et sur OK"; }
     @Override String photosMoveRow() { return "Photos en mouvement"; }
     @Override String photosMoveHelp() { return "Un mouvement lent, comme une caméra · à couper si la télé ralentit"; }
-    @Override String saverPhotosHelp() { return "Vos photos, avec l'heure et la prochaine prière"; }
+    @Override String saverPhotosHelp() { return "Vos photos, avec une grande horloge et la prochaine prière"; }
 
     @Override String stationWhere(Radio.Station s) {
         if (s.reciter) return d("Récitation 24 h/24");
